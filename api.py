@@ -1477,7 +1477,9 @@ def reporte_periodo_pdf(desde: str, hasta: str):
     with engine.connect() as conn:
         corridas = rows(conn.execute(text(
             """
-            SELECT v.*, c.rendimiento
+            SELECT v.*, c.rendimiento,
+                   -- MP de fruta: sin los lotes derivados (producto PRE CC o reproceso que vuelve a entrar), para no contar dos veces la misma fruta
+                   COALESCE((SELECT SUM(a.kg_asignados) FROM asignaciones a WHERE a.corrida_id = v.id AND a.lote_numero >= 0), 0) AS mp_fruta_kg
             FROM v_cuadre_corridas v JOIN corridas c ON c.id = v.id
             WHERE v.fecha_inicio >= :d AND v.fecha_inicio < :h
             ORDER BY v.fecha_inicio
@@ -1553,7 +1555,9 @@ def dashboard_produccion(desde: Optional[str] = None, hasta: Optional[str] = Non
         p = {"d": ant_d, "h": h + timedelta(days=1), "d_act": d}
         corridas = rows(conn.execute(text(
             """
-            SELECT v.*, c.rendimiento
+            SELECT v.*, c.rendimiento,
+                   -- MP de fruta: sin los lotes derivados (producto PRE CC o reproceso que vuelve a entrar), para no contar dos veces la misma fruta
+                   COALESCE((SELECT SUM(a.kg_asignados) FROM asignaciones a WHERE a.corrida_id = v.id AND a.lote_numero >= 0), 0) AS mp_fruta_kg
             FROM v_cuadre_corridas v JOIN corridas c ON c.id = v.id
             WHERE v.fecha_inicio >= :d AND v.fecha_inicio < :h
             """

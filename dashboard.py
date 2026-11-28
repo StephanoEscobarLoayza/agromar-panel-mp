@@ -40,7 +40,7 @@ def _tipo_de(c):
 
 
 def mp_de_corrida(c) -> float:
-    return float(c.get("mp_kg_objetivo") or c.get("kg_asignados_total") or 0)
+    return float(c.get("mp_kg_objetivo") or (c["mp_fruta_kg"] if "mp_fruta_kg" in c else c.get("kg_asignados_total")) or 0)
 
 
 # ---------------------------------------------------------------------------------------------------------- períodos

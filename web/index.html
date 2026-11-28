@@ -497,6 +497,18 @@ function dibujarColumnas(cont, buckets, o) {
   });
   let pico = -1;
   buckets.forEach((b, i) => { if (b.total > 0 && (pico < 0 || b.total > buckets[pico].total)) pico = i; });
+  // cantidad sobre cada columna: completa si cabe y abreviada («82 mil») si no; se ponen primero las columnas más altas y se
+  // descartan las que se encimarían con una etiqueta ya puesta (con pocas columnas salen todas; con muchas, las que caben)
+  const etiquetas = new Map();
+  const anchoTxt = (t) => t.length * 6.6 + 6;
+  const ocupado = [];
+  buckets.map((b, i) => ({ b, i })).filter((x) => x.b.total > 0).sort((a, b) => b.b.total - a.b.total).forEach(({ b, i }) => {
+    const larga = fmtKg(b.total), texto = slot >= anchoTxt(larga) ? larga : compacto(b.total);
+    const cx = m.l + slot * i + slot / 2, x0 = cx - anchoTxt(texto) / 2, x1 = cx + anchoTxt(texto) / 2;
+    if (ocupado.some(([a, c]) => x0 < c && x1 > a)) return;
+    ocupado.push([x0, x1]);
+    etiquetas.set(i, texto);
+  });
   buckets.forEach((b, i) => {
     const cx = m.l + slot * i + slot / 2;
     const g = sv("g", { class: "dv-col", tabindex: b.total > 0 ? "0" : null, role: "img", "aria-label": `${tituloBloque(b, o.gran)}: ${o.textoValor(b.total)}` });
@@ -518,7 +530,8 @@ function dibujarColumnas(cont, buckets, o) {
       g.append(seg);
       acum += p.valor;
     });
-    if (i === pico && b.total > 0) g.append(sv("text", { class: "dv-pico", x: Math.min(Math.max(cx, m.l + 14), W - m.r - 14), y: y(b.total) - 6, "text-anchor": "middle" }, fmtKg(b.total)));
+    const texto = etiquetas.get(i);
+    if (texto) g.append(sv("text", { class: i === pico ? "dv-pico" : "dv-val", x: Math.min(Math.max(cx, m.l + 14), W - m.r - 14), y: y(b.total) - 6, "text-anchor": "middle" }, texto));
     if (b.total > 0) conTip(g, () => {
       const c = el("div");
       c.append(el("div", { class: "dv-tip-tit" }, tituloBloque(b, o.gran)));
@@ -580,10 +593,10 @@ function tablaOrdenable(cols, datos, ordenInicial, limite) {
       el("button", { type: "button", class: "dv-th-ord", onclick: () => { orden = { col: x.id, asc: x.id === orden.col ? !orden.asc : !!x.asc }; pintar(); } },
         x.etq, el("span", { class: "fl" }, x.id === orden.col ? (orden.asc ? "▲" : "▼") : ""))));
     const filas = visibles.map((r) => el("tr", null, cols.map((x) => el("td", { class: x.der ? "d" : "" }, x.celda(r, maxBarra)))));
-    raiz.replaceChildren(
+    raiz.replaceChildren(...[
       el("div", { class: "dv-tabla-envoltura" }, el("table", { class: "dv-tabla" }, el("thead", null, el("tr", null, th)), el("tbody", null, filas))),
       datos.length > limite ? el("div", { class: "dv-mas" }, el("button", { type: "button", class: "dv-btn", onclick: () => { todas = !todas; pintar(); } },
-        todas ? "Mostrar menos" : `Mostrar las ${datos.length} corridas`)) : null);
+        todas ? "Mostrar menos" : `Mostrar las ${datos.length} corridas`)) : null].filter(Boolean));   // replaceChildren(null) escribe «null» en pantalla
   };
   pintar();
   return raiz;
@@ -651,8 +664,11 @@ function vistaProduccion(d, pend) {
 
   // --- MP por tipo (el desglose ignora el filtro: la barra elegida se resalta entre las demás)
   const totalMp = d.por_tipo.reduce((s, t) => s + t.mp_kg, 0) || 1;
+  const totCorridas = d.por_tipo.reduce((s, t) => s + t.corridas, 0);
+  const conMpTot = d.por_tipo.reduce((s, t) => s + (t.promedio_kg > 0 ? Math.round(t.mp_kg / t.promedio_kg) : 0), 0);
+  const promTotal = conMpTot ? totalMp / conMpTot : 0;
   const porTipo = panelConTabla(
-    "MP por tipo de proceso", "Entre paréntesis, las corridas · toque una barra para filtrar todo el tablero",
+    "MP por tipo de proceso", `Entre paréntesis, las corridas de cada tipo · toque una barra para filtrar todo el tablero`,
     (cont) => {
       cont.replaceChildren(barrasHorizontales(d.por_tipo.map((t) => ({
         id: t.tipo, etiqueta: t.tipo, sub: `(${t.corridas})`, valor: t.mp_kg, color: colorTipo(t.tipo),
@@ -666,8 +682,11 @@ function vistaProduccion(d, pend) {
         },
       })), { alElegir: elegirTipo }));
     },
-    { cols: ["Tipo", "Corridas", "MP (kg)", "Promedio (kg)", "% de la MP"], filas: d.por_tipo.map((t) => [t.tipo, String(t.corridas), fmtKg(t.mp_kg), fmtKg(t.promedio_kg), Math.round((t.mp_kg / totalMp) * 100) + " %"]) },
-    pend);
+    { cols: ["Tipo", "Corridas", "MP (kg)", "Prom. (kg)", "% de la MP"],
+      filas: [...d.por_tipo.map((t) => [t.tipo, String(t.corridas), fmtKg(t.mp_kg), fmtKg(t.promedio_kg), Math.round((t.mp_kg / totalMp) * 100) + " %"]),
+        ...(d.por_tipo.length ? [[el("strong", null, "Total"), el("strong", null, String(totCorridas)), el("strong", null, fmtKg(totalMp)), el("strong", null, fmtKg(promTotal)), el("strong", null, "100 %")]] : [])] },
+    pend,
+    d.por_tipo.length ? el("div", { class: "dv-total-pie" }, el("span", null, `Total del período (todos los tipos) · ${totCorridas} ${totCorridas === 1 ? "corrida" : "corridas"}`), el("strong", null, fmtKg(totalMp) + " kg")) : null);
 
   // --- rendimiento por tipo (PT ÷ MP, ponderado por MP)
   const rend = panel("Rendimiento por tipo",

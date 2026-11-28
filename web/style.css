@@ -482,6 +482,8 @@ input[type="number"]{font-family:'IBM Plex Mono','SFMono-Regular',monospace}
 .dv-g + .panel,.dv-kpis + .dv-g,.dv-g + .dv-g{margin-top:20px}
 .dv-contenido > .panel{margin-top:20px}
 .dv-sub{font-size:12px;color:var(--text-muted);margin-top:2px;font-weight:400}
+.dv-total-pie{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-2)}
+.dv-total-pie strong{color:var(--text);font-size:14px;font-variant-numeric:tabular-nums}
 .dv-panel-titulo{min-width:0}
 .dv-panel-titulo h3{font-size:15px}
 
@@ -511,6 +513,7 @@ input[type="number"]{font-family:'IBM Plex Mono','SFMono-Regular',monospace}
 .dv-base{stroke:var(--text-muted);stroke-opacity:.5;stroke-width:1;shape-rendering:crispEdges}
 .dv-eje{fill:var(--text-muted);font-size:11px}
 .dv-pico{fill:var(--text);font-size:11.5px;font-weight:600}
+.dv-val{fill:var(--text-2);font-size:11px;font-weight:500}
 .dv-col{outline:none}
 .dv-col-fondo{fill:transparent}
 .dv-col:hover .dv-col-fondo,.dv-col:focus-visible .dv-col-fondo{fill:var(--row-alt)}
@@ -546,8 +549,8 @@ input[type="number"]{font-family:'IBM Plex Mono','SFMono-Regular',monospace}
 
 .dv-tabla-envoltura{overflow-x:auto;margin:0 -20px;padding:0 20px}
 .dv-tabla{width:100%;border-collapse:collapse;font-size:13px}
-.dv-tabla th{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
-.dv-tabla td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+.dv-tabla th{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted);text-align:left;padding:8px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+.dv-tabla td{padding:9px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
 .dv-tabla tr:last-child td{border-bottom:0}
 .dv-tabla tbody tr:hover td{background:var(--row-alt)}
 .dv-tabla .d{text-align:right}

@@ -29,6 +29,7 @@ _TITULO_FILL = PatternFill("solid", fgColor="F6C244")
 _HEAD_FILL = PatternFill("solid", fgColor="CFE2C1")
 _TOTAL_FILL = PatternFill("solid", fgColor="EFEFEF")
 _SEC_FILL = PatternFill("solid", fgColor="DCE6F1")
+_SALDO_FILL = PatternFill("solid", fgColor="FFC000")   # sombreado de los lotes que quedan con saldo (como lo marca planta a mano)
 _BOLD = Font(bold=True)
 _HEAD_FONT = Font(bold=True, size=9)
 _NOTA_FONT = Font(italic=True, size=9, color="6B6B6B")
@@ -128,7 +129,7 @@ def _set(ws, celda, valor, *, fmt=None, bold=False, fill=None, borde=False, cent
     return c
 
 
-def _cuadro_stock(ws, fila0, titulo, filas, nota=None, con_saldo_anterior=False):
+def _cuadro_stock(ws, fila0, titulo, filas, nota=None, con_saldo_anterior=False, resaltar=False):
     """Dibuja un cuadrito de stock por lote (Lote / Peso Neto / Peso procesado /
     Peso saldo / Bines saldo / Bines totales + TOTAL) empezando en la col H.
     Devuelve la última fila usada. `filas` = lista de dicts de v_saldo_lotes.
@@ -175,6 +176,9 @@ def _cuadro_stock(ws, fila0, titulo, filas, nota=None, con_saldo_anterior=False)
         _set(ws, ws.cell(row=rr, column=h + c_saldo), f"={base}{rr}-{L_(c_proc)}{rr}", fmt=_FMT_KG, borde=True)
         _set(ws, ws.cell(row=rr, column=h + c_bsaldo), _f(s.get("bines_saldo")), borde=True, centro=True)
         _set(ws, ws.cell(row=rr, column=h + c_btot), _f(s.get("bines_totales")), borde=True, centro=True)
+        if resaltar and (_f(s.get("kg_saldo")) or 0) > 0.01:      # el lote queda con saldo: fila sombreada, igual que en la tabla de arriba
+            for k in range(n):
+                ws.cell(row=rr, column=h + k).fill = _SALDO_FILL
     tr = fila0 + 2 + i
     _set(ws, ws.cell(row=tr, column=h + c_proc), "TOTAL", bold=True, fill=_TOTAL_FILL, borde=True)
     _set(ws, ws.cell(row=tr, column=h + c_saldo), f"=SUM({L_(c_saldo)}{fila0 + 2}:{L_(c_saldo)}{tr - 1})",
@@ -317,7 +321,10 @@ def _escribir_hoja(ws, corrida, lotes, productos, mediciones, stock=None, con_st
     cPN, cPCD, cBRX, cPDTO, cKDTO = L(8), L(10), L(11), L(13), L(15)
 
     r = HFILA + 1
+    hay_saldo = False
     for lo in lotes:
+        con_saldo = (_f(lo.get("kg_saldo")) or 0) > 0.01      # el lote queda con saldo después de esta corrida
+        hay_saldo = hay_saldo or con_saldo
         peso = _f(lo.get("kg_asignados"))   # None = kg pendiente -> celda en blanco
         brix = _f(lo.get("brix_recepcion"))
         alm = lo.get("tipo_almacen_origen")
@@ -362,6 +369,8 @@ def _escribir_hoja(ws, corrida, lotes, productos, mediciones, stock=None, con_st
                 c.number_format = _FMT_BRIX
             elif k == 13:
                 c.number_format = _FMT_PCT
+            if con_saldo:
+                c.fill = _SALDO_FILL
         r += 1
 
     n_lotes = r - (HFILA + 1)
@@ -377,6 +386,10 @@ def _escribir_hoja(ws, corrida, lotes, productos, mediciones, stock=None, con_st
         ws.cell(row=r, column=C0 + k).fill = _TOTAL_FILL
         ws.cell(row=r, column=C0 + k).border = _BORDE
     pp = r + 1
+    if hay_saldo:      # leyenda del sombreado, debajo del promedio
+        ws.cell(row=pp + 1, column=C0).fill = _SALDO_FILL
+        ws.cell(row=pp + 1, column=C0).border = _BORDE
+        _set(ws, ws.cell(row=pp + 1, column=C0 + 1), "Lote sombreado: queda con saldo (sigue en stock) después de esta corrida.").font = _NOTA_FONT
     _set(ws, ws.cell(row=pp, column=C0 + 5), "Promedio ponderado de brix proceso", bold=True)
     if n_lotes:
         _set(ws, ws.cell(row=pp, column=C0 + 11),
@@ -498,13 +511,14 @@ def _escribir_hoja(ws, corrida, lotes, productos, mediciones, stock=None, con_st
                   "esta corrida; Peso saldo = lo que queda (el stock con el que empieza la siguiente).") if sec else None
     nota_completos = "Lotes que esta corrida no usó: llegan y salen con el mismo saldo." if sec else None
     if con_stock_final:
-        fin1 = _cuadro_stock(ws, SEC, "Stock inicial al siguiente proceso  —  saldos de esta corrida", parciales, nota=nota_saldo, con_saldo_anterior=sec)
+        fin1 = _cuadro_stock(ws, SEC, "Stock inicial al siguiente proceso  —  saldos de esta corrida", parciales, nota=nota_saldo, con_saldo_anterior=sec, resaltar=True)
         fin2 = _cuadro_stock(ws, fin1 + 3, "Lotes completos que siguen en stock", completos, nota=nota_completos, con_saldo_anterior=sec)
         fin3 = fin2
         if pre_cc:
             fin3 = _cuadro_stock(
                 ws, fin2 + 3, "Producto derivado de PRE CC", pre_cc,
                 nota="Incluye los lotes derivados con saldo disponible y los que esta corrida dejó en cero. Peso Neto y Peso procesado son el acumulado de todas las corridas, no solo de esta.",
+                resaltar=True,
             )
         fin_cuadros = _cuadro_insumos_entrada(ws, fin3 + 3, productos_entrada) if productos_entrada else fin3
         if reproceso:
