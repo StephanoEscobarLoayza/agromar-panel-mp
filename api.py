@@ -936,6 +936,15 @@ def _asegurar_orden_corridas() -> bool:
     return True
 
 
+# kg de REPROCESO (jugo que se vuelve a procesar, p. ej. cilindros observados) por corrida: no son MP nueva y no están en
+# `kg_asignados_total` (así los totales del período no cuentan dos veces la misma fruta), pero la tarjeta de la corrida los
+# muestra aparte para que el total coincida con el de la hoja de planta
+_SQL_KG_REPROCESO = (
+    "LEFT JOIN (SELECT a.corrida_id, SUM(a.kg_asignados) AS kg FROM asignaciones a JOIN lotes l ON l.numero = a.lote_numero "
+    "WHERE l.numero < 0 AND upper(btrim(l.proveedor)) LIKE 'REPROCESO%' GROUP BY a.corrida_id) rp ON rp.corrida_id = v.id"
+)
+
+
 @app.get("/api/corridas")
 def listar_corridas(abiertas: bool = False):
     # la lista sale siempre por fecha de inicio; `posicion` es el lugar que el usuario le dio a mano (NULL = sin elegir)
@@ -951,13 +960,13 @@ def listar_corridas(abiertas: bool = False):
         elif con_orden:
             result = conn.execute(
                 text(
-                    "SELECT v.*, o.posicion FROM v_cuadre_corridas v "
-                    "LEFT JOIN corridas_orden o ON o.corrida_id = v.id ORDER BY v.fecha_inicio DESC, v.id DESC"
+                    "SELECT v.*, o.posicion, COALESCE(rp.kg, 0) AS kg_reproceso FROM v_cuadre_corridas v "
+                    "LEFT JOIN corridas_orden o ON o.corrida_id = v.id " + _SQL_KG_REPROCESO + " ORDER BY v.fecha_inicio DESC, v.id DESC"
                 )
             )
         else:
             result = conn.execute(
-                text("SELECT * FROM v_cuadre_corridas ORDER BY fecha_inicio DESC, id DESC")
+                text("SELECT v.*, COALESCE(rp.kg, 0) AS kg_reproceso FROM v_cuadre_corridas v " + _SQL_KG_REPROCESO + " ORDER BY v.fecha_inicio DESC, v.id DESC")
             )
         return rows(result)
 

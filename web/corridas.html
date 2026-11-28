@@ -381,7 +381,8 @@ function corridaCard(c) {
           <span class="mover-asa" draggable="true" data-id="${c.id}" title="Arrastre para mover esta corrida" aria-hidden="true">${ICONO_ASA}</span>
         </div>
       </div>
-      <div class="running-total"><span class="num">${fmtKg(c.kg_asignados_total)}</span> kg procesados</div>
+      <div class="running-total"><span class="num">${fmtKg(Number(c.kg_asignados_total || 0) + Number(c.kg_reproceso || 0))}</span> kg procesados</div>
+      ${Number(c.kg_reproceso) > 0 ? `<div class="corrida-range" title="Jugo que se vuelve a procesar (p. ej. cilindros observados): no es materia prima nueva y no suma en los totales del período">incluye ${fmtKg(c.kg_reproceso)} kg de reproceso · MP nueva ${fmtKg(c.kg_asignados_total)} kg</div>` : ""}
       ${semaforoCorrida(c)}
       <div class="corrida-acciones">${acciones.join("")}</div>
       <div class="editar-panel" id="ed-panel-${c.id}" style="display:none">
