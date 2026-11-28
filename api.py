@@ -1587,8 +1587,24 @@ def dashboard_produccion(desde: Optional[str] = None, hasta: Optional[str] = Non
             GROUP BY a.corrida_id, l.proveedor
             """
         ), {"d": p["d_act"], "h": p["h"]}))
+        # todas las corridas anteriores al período: de ellas sale la «última corrida del mismo tipo» para comparar el rendimiento
+        corridas_previas = rows(conn.execute(text(
+            """
+            SELECT v.id, v.nombre, v.fecha_inicio, v.fecha_final, v.mp_kg_objetivo, v.kg_asignados_total, c.tipo_proceso, c.rendimiento,
+                   COALESCE((SELECT SUM(a.kg_asignados) FROM asignaciones a WHERE a.corrida_id = v.id AND a.lote_numero >= 0), 0) AS mp_fruta_kg
+            FROM v_cuadre_corridas v JOIN corridas c ON c.id = v.id
+            WHERE v.fecha_inicio < :d_act
+            """
+        ), {"d_act": d}))
+        productos_previos = rows(conn.execute(text(
+            """
+            SELECT p.corrida_id, p.tipo, p.pt_kg, p.volumen_litros, p.cuenta_como_pt
+            FROM corrida_productos p JOIN corridas c ON c.id = p.corrida_id
+            WHERE c.fecha_inicio < :d_act
+            """
+        ), {"d_act": d}))
     limites = {"primera": primera.isoformat() if primera else None, "ultima": ultima.isoformat() if ultima else None, "hoy": hoy.isoformat()}
-    return dashboard.armar_produccion(corridas, productos, paradas, proveedores, d, h, tipo, limites)
+    return dashboard.armar_produccion(corridas, productos, paradas, proveedores, d, h, tipo, limites, corridas_previas, productos_previos)
 
 
 @app.get("/api/dashboard/stock")

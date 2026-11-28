@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261128">
 </head>
 <body>
 
@@ -686,16 +686,16 @@ function vistaProduccion(d, pend) {
       filas: [...d.por_tipo.map((t) => [t.tipo, String(t.corridas), fmtKg(t.mp_kg), fmtKg(t.promedio_kg), Math.round((t.mp_kg / totalMp) * 100) + " %"]),
         ...(d.por_tipo.length ? [[el("strong", null, "Total"), el("strong", null, String(totCorridas)), el("strong", null, fmtKg(totalMp)), el("strong", null, fmtKg(promTotal)), el("strong", null, "100 %")]] : [])] },
     pend,
-    d.por_tipo.length ? el("div", { class: "dv-total-pie" }, el("span", null, `Total del período (todos los tipos) · ${totCorridas} ${totCorridas === 1 ? "corrida" : "corridas"}`), el("strong", null, fmtKg(totalMp) + " kg")) : null);
+    d.por_tipo.length ? el("div", { class: "dv-total-pie", style: "display:flex;justify-content:space-between;align-items:baseline;gap:6px 16px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-2)" }, el("span", null, `Total del período (todos los tipos) · ${totCorridas} ${totCorridas === 1 ? "corrida" : "corridas"}`), el("strong", { style: "color:var(--text);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap" }, fmtKg(totalMp) + " kg")) : null);
 
   // --- rendimiento por tipo (PT ÷ MP, ponderado por MP)
   const rend = panel("Rendimiento por tipo",
-    "Producto terminado ÷ MP, ponderado por la MP de cada corrida. Cada tipo tiene su rango propio: no se comparan entre sí.",
+    "Producto terminado ÷ MP, ponderado por la MP de cada corrida. La flecha compara con la última corrida anterior del mismo tipo; cada tipo tiene su rango propio.",
     el("div", { class: "dv-rend" }, d.por_tipo.map((t) => {
-      const dl = d.anterior ? delta(t.rend, t.rend_anterior, "alto", "pp") : null;
+      const dl = delta(t.rend, t.rend_anterior, "alto", "pp");
       const fila = el("div", { class: "dv-rend-fila" + (tipoAct && t.tipo !== tipoAct ? " apagado" : ""), role: "button", tabindex: "0", "aria-pressed": String(t.tipo === tipoAct), "aria-label": `${t.tipo}: rendimiento ${fmtPct(t.rend)}` },
         el("div", { class: "dv-rend-nom" }, el("span", { class: "dv-punto", style: `background:${colorTipo(t.tipo)}` }),
-          el("div", null, t.tipo, el("small", null, t.n_rend ? `${t.n_rend} de ${t.corridas} ${t.corridas === 1 ? "corrida" : "corridas"} con dato` : "Sin dato de producto terminado"))),
+          el("div", null, t.tipo, el("small", null, (t.n_rend ? `${t.n_rend} de ${t.corridas} ${t.corridas === 1 ? "corrida" : "corridas"} con dato` : "Sin dato de producto terminado") + (dl && t.corrida_anterior ? ` · vs ${t.corrida_anterior.nombre}` : "")))),
         el("div", null, chipDelta(dl)),
         el("div", { class: "dv-rend-val" + (t.rend === null ? " sin" : "") }, t.rend === null ? "—" : fmtPct(t.rend)));
       fila.addEventListener("click", () => elegirTipo(t.tipo));
@@ -704,7 +704,7 @@ function vistaProduccion(d, pend) {
         const c = el("div");
         c.append(el("div", { class: "dv-tip-tit" }, `${t.tipo} · rendimiento`));
         c.append(tipFila(null, "Este período", fmtPct(t.rend, 2)));
-        if (d.anterior) c.append(tipFila(null, "Período anterior", fmtPct(t.rend_anterior, 2)));
+        c.append(tipFila(null, t.corrida_anterior ? `Corrida anterior (${t.corrida_anterior.nombre})` : "Corrida anterior", fmtPct(t.rend_anterior, 2)));
         c.append(tipFila(null, "Producto terminado", fmtKg(t.pt_kg) + " kg"));
         return c;
       });

@@ -243,7 +243,18 @@ def _top_proveedores(filas, ids, limite=10):
     return [{"nombre": n, "kg": round(kg, 1)} for n, kg in items[:limite] if kg > 0]
 
 
-def armar_produccion(corridas, productos, paradas, proveedores, desde: date, hasta: date, tipo: str | None, limites: dict):
+def ultima_corrida_por_tipo(corridas_previas, productos_previos):
+    """Para cada tipo de proceso, la ÚLTIMA corrida cerrada (anterior al período que se mira) con producto terminado y MP: sirve de
+    referencia al rendimiento del tipo («vs la corrida anterior»). Devuelve {tipo: fila de _por_corrida}."""
+    ultima = {}
+    for f in _por_corrida(corridas_previas or [], productos_previos or [], []):      # ya vienen de la más antigua a la más reciente
+        if not f["abierta"] and f["rend"] is not None and f["mp_kg"] > 0:
+            ultima[f["tipo"]] = f
+    return ultima
+
+
+def armar_produccion(corridas, productos, paradas, proveedores, desde: date, hasta: date, tipo: str | None, limites: dict,
+                     corridas_previas=None, productos_previos=None):
     """Panel de producción de [desde, hasta], con la comparación contra el período anterior.
 
     `corridas`, `productos` y `paradas` traen las filas de AMBOS períodos (el actual y el anterior) y de TODOS los tipos:
@@ -273,9 +284,13 @@ def armar_produccion(corridas, productos, paradas, proveedores, desde: date, has
     gran = granularidad(desde, hasta)
     tipos_prev = {t["tipo"]: t for t in _por_tipo(previo)}
     por_tipo = _por_tipo(actual)
+    # el rendimiento de cada tipo se compara con su última corrida anterior al período (no con el período anterior)
+    ultimas = ultima_corrida_por_tipo(corridas_previas, productos_previos)
     for t in por_tipo:
         p = tipos_prev.get(t["tipo"])
-        t["rend_anterior"] = p["rend"] if p else None
+        u = ultimas.get(t["tipo"])
+        t["rend_anterior"] = u["rend"] if u else None
+        t["corrida_anterior"] = {"nombre": u["nombre"], "fecha": u["fecha"]} if u else None
         t["mp_kg_anterior"] = p["mp_kg"] if p else None
 
     return {
