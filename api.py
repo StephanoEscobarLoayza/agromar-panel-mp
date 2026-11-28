@@ -953,7 +953,7 @@ def listar_corridas(abiertas: bool = False):
         if abiertas:
             result = conn.execute(
                 text(
-                    "SELECT id, nombre, fecha_inicio, fecha_final, mp_kg_objetivo "
+                    "SELECT id, nombre, fecha_inicio, fecha_final, mp_kg_objetivo, tipo_proceso "
                     "FROM corridas WHERE estado = 'abierta' ORDER BY fecha_inicio DESC"
                 )
             )

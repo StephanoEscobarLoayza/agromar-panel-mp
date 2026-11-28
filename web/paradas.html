@@ -24,6 +24,16 @@
     table.tabla-tarjetas.tabla-paradas tbody tr td.celda-edicion::before { display: none; }
   }
 </style>
+<style>
+.rapida{border:1px solid var(--border);border-radius:14px;padding:14px 16px 10px;margin:4px 0 18px;background:var(--surface)}
+.rapida-grid{display:grid;grid-template-columns:minmax(150px,200px) minmax(150px,1fr) minmax(110px,150px);gap:12px 16px;align-items:end}
+.rapida-grid .field{margin:0}
+.btn-rapida{width:100%;height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--citrus);background:var(--citrus-tint);color:var(--citrus-text);font-weight:700;font-size:14.5px;font-family:inherit;cursor:pointer;transition:background .15s ease,box-shadow .15s ease}
+.btn-rapida:hover{background:var(--citrus);color:#fff}
+.btn-rapida:focus-visible{outline:none;box-shadow:0 0 0 3px var(--citrus-tint)}
+.rapida .hint-line{margin:10px 0 2px}
+@media (max-width:640px){.rapida-grid{grid-template-columns:1fr 1fr}.rapida-grid .field:first-child{grid-column:1 / -1}}
+</style>
 </head>
 <body>
 
@@ -79,6 +89,15 @@
         <div class="field" id="campoTambien" style="display:none">
           <label>Esta parada también afectó a <span class="hint-line" style="display:inline">(corridas en paralelo: se escribe una sola vez y aparece en cada una, en su registro y en su PDF)</span></label>
           <div class="chips-lotes" id="tambienCorridas"></div>
+        </div>
+
+        <div class="rapida" id="paradaRapida">
+          <div class="rapida-grid">
+            <div class="field"><label>Parada rápida</label><button type="button" class="btn-rapida" id="btnTanqueLleno" title="Rellena el área, el tipo, el equipo, el responsable y los tres textos formales">Tanque lleno</button></div>
+            <div class="field"><label for="caudal">Caudal de trabajo <span style="font-weight:400;color:var(--text-muted)">(opcional)</span></label><input type="number" id="caudal" min="0" step="any" inputmode="decimal" placeholder="Ej. 5000" autocomplete="off"></div>
+            <div class="field"><label for="caudalUnidad">Unidad</label><select id="caudalUnidad"><option value="kg/h">kg/h</option><option value="L/h">L/h</option><option value="m³/h">m³/h</option><option value="L/min">L/min</option></select></div>
+          </div>
+          <p class="hint-line">Completa el área, el tipo, el equipo, el responsable y los textos según la corrida (y las corridas en paralelo marcadas). Si indica el caudal, queda escrito en la descripción. Puede corregir lo que quiera antes de registrar.</p>
         </div>
 
         <div class="two-col">
@@ -248,6 +267,42 @@ function renderTambien(reiniciar) {
   }).join("");
 }
 
+// ---- «Tanque lleno»: completa la parada con los textos formales de siempre ----
+const PROCESO_DE = { "ICEGEN": "ICE GEN", "JSA": "jugo aséptico (JSA)", "JCC": "concentrado (JCC)", "JSC": "jugo simple congelado (JSC)", "PRE CC": "pre concentrado (PRE CC)" };
+function claveProceso(c) {
+  const t = String((c && c.tipo_proceso) || "").toUpperCase() + " " + String((c && c.nombre) || "").toUpperCase();
+  for (const k of ["PRE CC", "ICEGEN", "JSA", "JCC", "JSC"]) if (t.includes(k)) return k;
+  return "";
+}
+function textoProceso() {
+  const ids = new Set([Number(F.corrida.value), ...[...tambienBox.querySelectorAll("input:checked")].map(i => Number(i.value))]);
+  const claves = [];
+  corridasAbiertas.filter(c => ids.has(c.id)).forEach(c => { const k = claveProceso(c); if (k && !claves.includes(k)) claves.push(k); });
+  if (!claves.length) return "proceso de envasado";
+  const items = claves.map(k => PROCESO_DE[k]);
+  return "proceso de envasado de " + (items.length === 1 ? items[0] : items.slice(0, -1).join(", de ") + " y de " + items[items.length - 1]);
+}
+function ajustarAltura(el) { el.style.height = "auto"; el.style.height = (el.scrollHeight + 2) + "px"; }
+[F.descFalla, F.solucion, F.recomendacion].forEach(el => el.addEventListener("input", () => ajustarAltura(el)));
+try { const u = localStorage.getItem("caudalUnidad"); if (u) document.getElementById("caudalUnidad").value = u; } catch (e) {}
+document.getElementById("caudalUnidad").addEventListener("change", ev => { try { localStorage.setItem("caudalUnidad", ev.target.value); } catch (e) {} });
+document.getElementById("btnTanqueLleno").addEventListener("click", () => {
+  const area = F.area.value || "Estandarizado";
+  const nCaudal = parseFloat(document.getElementById("caudal").value);
+  const unidad = document.getElementById("caudalUnidad").value;
+  const caudal = nCaudal > 0 ? `${nCaudal.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${unidad}` : "";
+  const proceso = textoProceso();
+  F.area.value = area;
+  F.tipo.value = "Espera producción";
+  F.responsable.value = "Maquinista";
+  F.equipo.value = "Tanque";
+  if (!F.turno.value) F.turno.value = "DÍA";
+  F.descFalla.value = `Se presentó una parada operativa en el área de ${area} debido a que el tanque alcanzó su capacidad máxima de llenado${caudal ? `, con la línea operando a un caudal de ${caudal}` : ""}, quedando el producto en espera para el ${proceso}.`;
+  F.solucion.value = `Se mantuvo el producto en el tanque a la espera de la reanudación del ${proceso}, dejando constancia de la condición operativa para su seguimiento.`;
+  F.recomendacion.value = "Coordinar oportunamente entre las áreas de Estandarizado y Envasado el ritmo de alimentación y de salida del tanque, verificando el caudal de operación y las condiciones del sistema de alimentación (bombas, válvulas y líneas de conducción), a fin de evitar acumulaciones que generen esperas en el proceso de envasado.";
+  [F.descFalla, F.solucion, F.recomendacion].forEach(ajustarAltura);
+});
+
 async function cargarParadas() {
   lista.closest("table").classList.remove("editando");
   const corridaId = F.corrida.value;
@@ -391,6 +446,7 @@ btnGuardar.addEventListener("click", async () => {
     const nCorr = guardada && guardada.ids ? guardada.ids.length : 1;
     mensaje.innerHTML = `<div class="msg ok">${nCorr > 1 ? `Parada registrada en ${nCorr} corridas.` : "Parada registrada."}</div>`;
     ["equipo", "descFalla", "solucion", "recomendacion"].forEach(k => F[k].value = "");
+    [F.descFalla, F.solucion, F.recomendacion].forEach(el => { el.style.height = ""; });
     F.fin.value = "";
     F.inicio.value = ahoraLocal();
     await cargarParadas();

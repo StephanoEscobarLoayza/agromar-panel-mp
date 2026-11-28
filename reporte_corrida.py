@@ -353,7 +353,7 @@ def generar_reporte_pdf(corrida: dict, lotes: list, productos: list, paradas: li
     # tarjetas en blanco con "—", eso se ve roto. Las que sí aplican se
     # acomodan solas de a 3 por fila.
     ancho_kpi = (PAGE_W - 2 * MARGIN - 2 * 6) / 3
-    # el rendimiento se muestra en grande en «Del jugo al tambor»; en ese caso no se repite como tarjeta
+    # el rendimiento se muestra en grande en «Rendimiento de producción»; en ese caso no se repite como tarjeta
     hay_anillo = bool(rendimiento) and pt_total > 0 and kg_total > 0
     kpis = [("MP consumida", f"{fmt_kg(kg_total)} kg", TEXT)]
     stock_inicio = corrida.get("stock_inicio_kg")
@@ -416,7 +416,7 @@ def generar_reporte_pdf(corrida: dict, lotes: list, productos: list, paradas: li
     story.append(Spacer(1, 6 * mm))
 
     if hay_anillo:
-        story.extend(seccion("Del jugo al tambor"))
+        story.extend(seccion("Rendimiento de producción"))
         ancho_anillo = 38 * mm
         anillo = Anillo(30 * mm, rendimiento, f"{rendimiento * 100:.1f} %", "Rendimiento")
         barras = BarrasH(ANCHO_UTIL - ancho_anillo, [
