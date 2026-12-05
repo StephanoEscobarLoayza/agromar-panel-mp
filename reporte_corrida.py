@@ -29,13 +29,13 @@ def _grafico_productos(productos_salida):
         tambores = f"{fmt_tambores(p.get('tambores'))} tambor(es)" if p.get("tambores") is not None else None
         items.append({
             "etiqueta": p.get("producto") or "—", "valor": float(p["pt_kg"]), "texto": f"{fmt_kg(p['pt_kg'])} kg",
-            "nota": tambores if cuenta else ((tambores + " · " if tambores else "") + "no cuenta como PT"),
+            "nota": tambores,
             "color": SERIE_AZUL if cuenta else TEXT_MUTED,
         })
     if not items:
         return None
     hay_ambos = any(i["color"] is SERIE_AZUL for i in items) and any(i["color"] is TEXT_MUTED for i in items)
-    return BarrasH(ANCHO_UTIL, items, ancho_etq=170, leyenda=[(SERIE_AZUL, "Producto terminado"), (TEXT_MUTED, "No cuenta como PT")] if hay_ambos else None)
+    return BarrasH(ANCHO_UTIL, items, ancho_etq=170, leyenda=[(SERIE_AZUL, "Producto terminado"), (TEXT_MUTED, "Otros productos")] if hay_ambos else None)
 
 
 def _grafico_tanques(mediciones):

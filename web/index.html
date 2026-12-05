@@ -360,7 +360,8 @@ async function cargar() {
 
 function dibujar(d) {
   metaPeriodo.replaceChildren("Período: ", el("strong", null, fmtRango(d.periodo.desde, d.periodo.hasta)), ` · ${d.periodo.dias} ${d.periodo.dias === 1 ? "día" : "días"}`);
-  metaComp.textContent = d.anterior ? `Comparado con ${fmtRango(d.anterior.desde, d.anterior.hasta)}` : "Sin período anterior para comparar";
+  etiquetasDeComparacion(d.periodo.dias);
+  metaComp.textContent = d.anterior ? `Comparado con ${refCmpConArticulo} (${fmtRango(d.anterior.desde, d.anterior.hasta)})` : "Sin datos anteriores para comparar";
   const pendientes = [];
   const nodos = estado.vista === "produccion" ? vistaProduccion(d, pendientes) : vistaStock(d, pendientes);
   contenido.replaceChildren(...nodos);
@@ -373,12 +374,21 @@ window.addEventListener("resize", () => { clearTimeout(temporizador); temporizad
 // ====================================================================================================
 // piezas de interfaz
 // ====================================================================================================
-function delta(act, prev, mejor, unidad) {
+// contra qué se compara: con 7 días es la «semana anterior»; con otra duración, los N días inmediatamente anteriores
+let refCmp = "período anterior", refCmpConArticulo = "el período anterior";
+function etiquetasDeComparacion(dias) {
+  if (dias === 7) { refCmp = "semana anterior"; refCmpConArticulo = "la semana anterior"; }
+  else if (dias === 1) { refCmp = "día anterior"; refCmpConArticulo = "el día anterior"; }
+  else { refCmp = `${dias} días anteriores`; refCmpConArticulo = `los ${dias} días anteriores`; }
+}
+const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+function delta(act, prev, mejor, unidad, ref) {
+  ref = ref || refCmpConArticulo;
   // unidad: "%" (variación relativa), "pp" (puntos porcentuales) o "pts" (diferencia absoluta con 1 decimal)
   if (act === null || act === undefined || prev === null || prev === undefined) return null;
   let cambio, texto;
   if (unidad === "%") {
-    if (!prev) return act ? { clase: mejor === "bajo" ? "malo" : "neutro", texto: "Nuevo", aria: "Sin dato en el período anterior" } : null;
+    if (!prev) return act ? { clase: mejor === "bajo" ? "malo" : "neutro", texto: "Nuevo", aria: `Sin dato de comparación (${ref})` } : null;
     cambio = (act - prev) / Math.abs(prev);
     texto = dec(Math.abs(cambio) * 100, 1) + " %";
   } else if (unidad === "pp") {
@@ -388,7 +398,7 @@ function delta(act, prev, mejor, unidad) {
     cambio = act - prev;
     texto = dec(Math.abs(cambio), 2);
   }
-  if (Math.abs(cambio) < 0.0005) return { clase: "neutro", texto: "Sin cambio", aria: "Sin cambio frente al período anterior" };
+  if (Math.abs(cambio) < 0.0005) return { clase: "neutro", texto: "Sin cambio", aria: `Sin cambio frente a ${ref}` };
   const sube = cambio > 0;
   const bueno = mejor === "alto" ? sube : mejor === "bajo" ? !sube : null;
   // una variación mínima (menos de 1 %, 0,5 pp o 0,05 puntos) es ruido: se muestra, pero sin pintarla de bueno ni de malo
@@ -396,7 +406,7 @@ function delta(act, prev, mejor, unidad) {
   return {
     clase: bueno === null || ruido ? "neutro" : bueno ? "bueno" : "malo",
     texto: (sube ? "▲ " : "▼ ") + texto,
-    aria: `${sube ? "Aumento" : "Disminución"} de ${texto} frente al período anterior`,
+    aria: `${sube ? "Aumento" : "Disminución"} de ${texto} frente a ${ref}`,
   };
 }
 function chipDelta(d) { return d ? el("span", { class: `dv-delta ${d.clase}`, "aria-label": d.aria }, d.texto) : null; }
@@ -420,7 +430,7 @@ function tarjeta({ etiqueta, valor, unidad, delta: dl, comparado, nota, spark })
   return el("div", { class: "dv-kpi" },
     el("div", { class: "dv-kpi-etq", title: etiqueta }, etiqueta),
     el("div", { class: "dv-kpi-valor" }, valor, unidad ? el("small", null, unidad) : null),
-    dl ? el("div", { class: "dv-kpi-delta" }, chipDelta(dl), el("span", { class: "dv-kpi-nota", title: comparado ? "Período anterior: " + comparado : null }, "vs período anterior")) : null,
+    dl ? el("div", { class: "dv-kpi-delta" }, chipDelta(dl), el("span", { class: "dv-kpi-nota", title: comparado ? mayuscula(refCmp) + ": " + comparado : null }, "vs " + refCmp)) : null,
     nota ? el("div", { class: "dv-kpi-nota" }, nota) : null,
     spark || null);
 }
@@ -634,12 +644,12 @@ function vistaProduccion(d, pend) {
     tarjeta({
       etiqueta: "Producto terminado", valor: fmtKg(k.pt_kg), unidad: "kg",
       delta: a && a.pt_kg ? delta(k.pt_kg, a.pt_kg, "alto", "%") : null, comparado: comp,
-      nota: `${k.con_pt} de ${k.corridas} corridas con tambores`,
+      nota: k.con_pt === k.corridas ? (k.corridas === 1 ? "La corrida tiene su producto terminado registrado" : "Todas las corridas tienen su producto terminado registrado") : k.con_pt === 0 ? "Ninguna corrida tiene producto terminado registrado" : `${k.con_pt} de ${k.corridas} corridas tienen producto terminado registrado`,
     }),
     tarjeta({
       etiqueta: "Tiempo parado", valor: fmtMin(k.min_parado),
       delta: a ? delta(k.min_parado, a.min_parado, "bajo", "%") : null, comparado: comp,
-      nota: k.n_paradas ? `${k.n_paradas} ${k.n_paradas === 1 ? "parada" : "paradas"}` + (k.min_parado_suma - k.min_parado >= 1 ? ` · ${fmtMin(k.min_parado_suma)} sumando corridas` : "") : "Sin paradas registradas",
+      nota: k.n_paradas ? `${k.n_paradas} ${k.n_paradas === 1 ? "parada" : "paradas"}` + (k.min_parado_suma - k.min_parado >= 1 ? ` · ${fmtMin(k.min_parado_suma)} contando cada corrida por separado` : "") : "Sin paradas registradas",
     }));
 
   // --- MP en el tiempo (columnas apiladas por tipo)
@@ -690,12 +700,12 @@ function vistaProduccion(d, pend) {
 
   // --- rendimiento por tipo (PT ÷ MP, ponderado por MP)
   const rend = panel("Rendimiento por tipo",
-    "Producto terminado ÷ MP, ponderado por la MP de cada corrida. La flecha compara con la última corrida anterior del mismo tipo; cada tipo tiene su rango propio.",
+    "Producto terminado dividido entre la MP, según la MP de cada corrida. La flecha compara con la última corrida anterior del mismo tipo; cada tipo tiene su propio rango.",
     el("div", { class: "dv-rend" }, d.por_tipo.map((t) => {
-      const dl = delta(t.rend, t.rend_anterior, "alto", "pp");
+      const dl = delta(t.rend, t.rend_anterior, "alto", "pp", "la corrida anterior");
       const fila = el("div", { class: "dv-rend-fila" + (tipoAct && t.tipo !== tipoAct ? " apagado" : ""), role: "button", tabindex: "0", "aria-pressed": String(t.tipo === tipoAct), "aria-label": `${t.tipo}: rendimiento ${fmtPct(t.rend)}` },
         el("div", { class: "dv-rend-nom" }, el("span", { class: "dv-punto", style: `background:${colorTipo(t.tipo)}` }),
-          el("div", null, t.tipo, el("small", null, (t.n_rend ? `${t.n_rend} de ${t.corridas} ${t.corridas === 1 ? "corrida" : "corridas"} con dato` : "Sin dato de producto terminado") + (dl && t.corrida_anterior ? ` · vs ${t.corrida_anterior.nombre}` : "")))),
+          el("div", null, t.tipo, el("small", null, (t.n_rend ? (t.n_rend === t.corridas ? `Calculado con ${t.corridas} ${t.corridas === 1 ? "corrida" : "corridas"}` : `Calculado con ${t.n_rend} de ${t.corridas} corridas (las demás no tienen producto terminado)`) : "Sin producto terminado registrado") + (dl && t.corrida_anterior ? ` · vs ${t.corrida_anterior.nombre}` : "")))),
         el("div", null, chipDelta(dl)),
         el("div", { class: "dv-rend-val" + (t.rend === null ? " sin" : "") }, t.rend === null ? "—" : fmtPct(t.rend)));
       fila.addEventListener("click", () => elegirTipo(t.tipo));
@@ -776,11 +786,11 @@ function panelParadas(d) {
 function vistaStock(d, pend) {
   const r = d.recibida, ra = d.recibida_anterior, comp = d.anterior ? fmtRango(d.anterior.desde, d.anterior.hasta) : null;
   const kpis = el("div", { class: "dv-kpis" },
-    tarjeta({ etiqueta: "Stock en planta", valor: fmtKg(d.stock.kg), unidad: "kg", nota: `${d.stock.lotes} ${d.stock.lotes === 1 ? "lote" : "lotes"} con saldo · foto de hoy` }),
+    tarjeta({ etiqueta: "Stock en planta", valor: fmtKg(d.stock.kg), unidad: "kg", nota: `${d.stock.lotes} ${d.stock.lotes === 1 ? "lote" : "lotes"} con saldo, al día de hoy` }),
     tarjeta({ etiqueta: "MP recibida", valor: fmtKg(r.kg), unidad: "kg", delta: ra ? delta(r.kg, ra.kg, "alto", "%") : null, comparado: comp, spark: sparkline(d.serie.map((b) => b.kg)) }),
     tarjeta({ etiqueta: "Lotes recibidos", valor: fmtInt(r.lotes), delta: ra ? delta(r.lotes, ra.lotes, "alto", "%") : null, comparado: comp, }),
-    tarjeta({ etiqueta: "Brix de recepción", valor: r.brix === null ? "—" : dec(r.brix, 2), unidad: "°Bx", delta: ra && r.brix !== null ? delta(r.brix, ra.brix, "alto", "pts") : null, comparado: comp, nota: "Promedio ponderado por kg" }),
-    tarjeta({ etiqueta: "Ratio", valor: r.ratio === null ? "—" : dec(r.ratio, 2), delta: ra && r.ratio !== null ? delta(r.ratio, ra.ratio, "alto", "pts") : null, comparado: comp, nota: "Brix ÷ acidez, ponderado por kg" }));
+    tarjeta({ etiqueta: "Brix de recepción", valor: r.brix === null ? "—" : dec(r.brix, 2), unidad: "°Bx", delta: ra && r.brix !== null ? delta(r.brix, ra.brix, "alto", "pts") : null, comparado: comp, nota: "Promedio según los kg de cada lote" }),
+    tarjeta({ etiqueta: "Ratio", valor: r.ratio === null ? "—" : dec(r.ratio, 2), delta: ra && r.ratio !== null ? delta(r.ratio, ra.ratio, "alto", "pts") : null, comparado: comp, nota: "Brix dividido entre la acidez, según los kg de cada lote" }));
 
   const buckets = d.serie.map((b) => ({ clave: b.clave, hasta: b.hasta, total: b.kg, partes: [{ id: null, nombre: "MP recibida", color: "var(--forest-2)", valor: b.kg }], extra: [["Lotes", String(b.lotes)]] }));
   const tiempo = panelConTabla(

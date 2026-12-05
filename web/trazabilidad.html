@@ -129,7 +129,7 @@ function panelLote(lote) {
 function filaProducto(p) {
   const esEntrada = p.tipo === "entrada";
   const litros = p.volumen_litros != null && p.volumen_litros !== "" ? ` · ${fmtKg(p.volumen_litros)} L` : "";
-  const tagTxt = p.cuenta_como_pt === false ? (esEntrada ? "no resta del total" : "no cuenta como PT") : "";
+  const tagTxt = p.cuenta_como_pt === false ? (esEntrada ? "no resta del total" : "otro producto") : "";
   const tag = tagTxt ? ` <span class="tag" style="background:var(--warn-bg);color:var(--warn)">${tagTxt}</span>` : "";
   return `
     <div class="prod-fila${esEntrada ? " prod-fila-entrada" : ""}">
