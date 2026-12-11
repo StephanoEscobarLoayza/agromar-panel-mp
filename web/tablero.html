@@ -3,21 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tablero de planta · Agromar</title>
+<title>Elige tu campaña · Agromar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700;9..144,800&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
   :root{
     --forest:#123524;
-    --text:#F4EFE0; --text-2:#CBDCD1; --text-muted:#93AD9A;
+    --text:#F4EFE0; --text-2:#D3E2D8; --text-muted:#A9C1B0;
     --citrus:#F2A93C; --citrus-2:#F6C177;
-    --ok:#4CC787;
-    --bad:#F0776C; --bad-bg:rgba(59,29,27,.72); --bad-line:#B5544A;
-    --glass-bg:rgba(13,32,21,.58); --glass-border:rgba(244,239,224,.12);
-    --glass-row:rgba(9,24,16,.4);
-    --shadow:0 24px 60px rgba(5,15,10,.5);
+    --ok:#4CC787; --bad:#F0776C;
+    --glass-bg:rgba(11,34,22,.62); --glass-border:rgba(244,239,224,.2);
+    --shadow:0 22px 54px rgba(4,18,10,.45);
   }
   *{box-sizing:border-box}
   html,body{height:100%}
@@ -25,123 +23,201 @@
     margin:0; color:var(--text);
     font-family:'Public Sans',system-ui,sans-serif;
     min-height:100vh;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    padding:40px 20px;
+    display:flex; flex-direction:column; align-items:center;
+    padding:34px 32px 30px;
   }
-  h1,h2,h3{font-family:'Fraunces',Georgia,serif;margin:0;text-wrap:balance}
+  h1,h2,h3{margin:0;text-wrap:balance}
   .num{font-family:'IBM Plex Mono','SFMono-Regular',monospace;font-variant-numeric:tabular-nums}
   a{color:inherit}
+  button{font:inherit;color:inherit}
 
-  /* ---------- fondo con foto (misma foto/tratamiento que login.html) + motas ---------- */
+  /* ---------- fondo: la foto de la planta con naranjas y follaje, más las motas ---------- */
   .board-bg{position:fixed;inset:0;z-index:0;
-    background:var(--forest) url("/login-bg.jpg") center/cover no-repeat;
-    filter:blur(3px) saturate(1.12) brightness(.85);transform:scale(1.06)}
+    background:var(--forest) url("/tablero-bg.jpg") center/cover no-repeat}
   .board-bg::after{content:"";position:absolute;inset:0;
     background:
-      radial-gradient(135% 130% at 50% 30%, rgba(18,53,36,.30) 0%, rgba(14,40,27,.58) 55%, rgba(8,22,15,.82) 100%),
-      linear-gradient(180deg, rgba(10,28,19,.35), rgba(10,28,19,.30))}
+      linear-gradient(90deg, rgba(6,26,15,.34) 0%, rgba(6,26,15,.10) 46%, rgba(6,26,15,0) 70%),
+      linear-gradient(180deg, rgba(6,26,15,.12), rgba(6,26,15,.22))}
   .board-motes{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
-  @media (max-width:820px){
-    .board-bg{background-image:url("/login-bg-mobile.jpg")}
-  }
+  @media (max-width:820px){ .board-bg{background-position:80% 50%} }
 
-  .board{position:relative;z-index:2;width:100%;max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+  .board{position:relative;z-index:2;width:100%;max-width:1320px;margin:0 auto;flex:1;display:flex;flex-direction:column;gap:26px}
 
-  .glass{background:var(--glass-bg);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15);
+  .glass{background:var(--glass-bg);backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15);
     border:1px solid var(--glass-border);border-radius:20px;box-shadow:var(--shadow)}
 
-  .topbar{display:flex;align-items:center;justify-content:space-between;padding:18px 28px}
-  .mark{display:flex;align-items:baseline;gap:2px;font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:22px;text-decoration:none}
-  .mark .agro{color:var(--citrus-2)}
-  .mark .dot{width:6px;height:6px;border-radius:50%;background:var(--citrus);display:inline-block;margin:0 2px 3px}
-  .mark-sub{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--text-muted);margin-top:3px}
-  .clock{text-align:right}
-  .clock .hora{font-size:22px;font-weight:600}
-  .clock .fecha{font-size:12px;color:var(--text-muted);margin-top:2px}
+  /* ---------- cabecera: logo grande, fecha y hora ---------- */
+  .cabecera{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:6px 6px 0}
+  .logo{display:flex;flex-direction:column;gap:6px;text-decoration:none;padding-right:34px;border-right:1px solid rgba(244,239,224,.3)}
+  .logo-marca{display:flex;align-items:baseline;font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:54px;line-height:1;letter-spacing:-.01em;text-shadow:0 2px 14px rgba(0,0,0,.25)}
+  .logo-marca .dot{width:10px;height:10px;border-radius:50%;background:var(--citrus);display:inline-block;margin:0 4px 6px}
+  .logo-sub{font-family:'Fraunces',Georgia,serif;font-size:14px;letter-spacing:.36em;text-transform:uppercase;color:var(--text-2)}
+  .reloj-pill{display:flex;align-items:center;gap:16px;padding:11px 20px;border-radius:999px;font-size:14px;color:var(--text)}
+  .reloj-pill .item{display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .reloj-pill svg{width:20px;height:20px;color:var(--citrus);flex-shrink:0}
+  .reloj-pill .sep{width:1px;height:22px;background:rgba(244,239,224,.3)}
 
-  .hero-corrida{padding:30px 32px;display:flex;align-items:flex-end;justify-content:space-between;gap:32px;flex-wrap:wrap}
-  .hc-label{display:flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px}
-  .live-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex-shrink:0;animation:pulse 2s ease-in-out infinite}
-  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(76,199,135,.55)}50%{box-shadow:0 0 0 7px rgba(76,199,135,0)}}
-  .hc-nombre{font-size:48px;font-weight:700;letter-spacing:-.01em;line-height:1.04}
-  .hc-desde{font-size:15px;color:var(--text-2);margin-top:10px}
-  .hc-kg{text-align:right}
-  .hc-kg .valor{font-size:48px;font-weight:600;color:var(--citrus-2)}
-  .hc-kg .etiqueta{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin-top:2px}
+  /* ---------- título y selector de periodo ---------- */
+  .selector{display:flex;align-items:center;justify-content:space-between;gap:14px 24px;flex-wrap:wrap;padding:0 6px}
+  .selector h1{font-family:'Fraunces',Georgia,serif;font-size:34px;font-weight:600;letter-spacing:-.01em;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+  .periodos{display:inline-flex;align-items:center;gap:4px;padding:5px 5px 5px 18px;border-radius:999px}
+  .periodos .etq{font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin-right:8px}
+  .periodos button{cursor:pointer;border:0;background:transparent;padding:8px 18px;border-radius:999px;font-size:14px;font-weight:600;color:var(--text-2);
+    transition:background .2s,color .2s}
+  .periodos button:hover{background:rgba(244,239,224,.12);color:var(--text)}
+  .periodos button[aria-pressed="true"]{background:var(--citrus);color:#2B1B03}
+  .periodos button:focus-visible{outline:2px solid var(--citrus-2);outline-offset:2px}
 
-  .alerta-parada{
-    display:none; align-items:center; gap:18px;
-    background:var(--bad-bg); border:1px solid var(--bad-line); border-radius:20px;
-    padding:22px 28px; box-shadow:var(--shadow); backdrop-filter:blur(16px);
+  /* ---------- tarjetas de campaña ---------- */
+  .campanas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+  .camp{
+    position:relative;display:block;min-height:216px;text-decoration:none;color:var(--text);
+    border-radius:22px;overflow:hidden;isolation:isolate;
+    background:linear-gradient(135deg,rgba(14,44,29,.9),rgba(9,31,20,.82));
+    border:1px solid rgba(244,239,224,.26);box-shadow:var(--shadow);
+    transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s,border-color .3s;
+    animation:subir .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i) * 55ms);
   }
-  .alerta-parada.activa{display:flex}
-  .alerta-icono{width:46px;height:46px;flex-shrink:0;border-radius:50%;background:var(--bad);display:flex;align-items:center;justify-content:center;
-    animation:latido 1.6s ease-in-out infinite}
-  @keyframes latido{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
-  .alerta-icono svg{width:24px;height:24px}
-  .alerta-texto .titulo{font-size:20px;font-weight:700;color:var(--bad)}
-  .alerta-texto .detalle{font-size:14.5px;color:var(--text-2);margin-top:4px}
-  .alerta-tiempo{margin-left:auto;text-align:right}
-  .alerta-tiempo .valor{font-size:30px;font-weight:600;color:var(--bad)}
-  .alerta-tiempo .etiqueta{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+  @keyframes subir{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  /* resplandor de color de la fruta en la esquina, como en el diseño */
+  .camp::before{content:"";position:absolute;left:0;top:0;width:66%;height:54%;z-index:1;pointer-events:none;
+    background:radial-gradient(100% 100% at 0 0,var(--c1),transparent 66%);opacity:.5}
+  .camp-art{position:absolute;top:0;right:0;bottom:0;width:64%;z-index:0;overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.5) 18%,#000 44%);
+            mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.5) 18%,#000 44%)}
+  .camp-img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+  .camp-body{position:relative;z-index:2;width:62%;min-height:216px;padding:20px 14px 18px 20px;display:flex;flex-direction:column;align-items:flex-start}
+  .camp-ico{width:40px;height:40px;margin-bottom:8px;color:var(--text);flex-shrink:0}
+  .camp h2{font-size:25px;font-weight:700;letter-spacing:-.01em;line-height:1.1}
+  .camp-sub{font-family:'Fraunces',Georgia,serif;font-style:italic;font-size:14.5px;color:var(--text-2);margin-top:3px}
+  .camp-btn{
+    margin-top:auto;display:inline-flex;align-items:center;gap:10px;padding:4px 5px 4px 14px;border-radius:999px;white-space:nowrap;
+    border:1px solid rgba(244,239,224,.4);background:rgba(6,24,14,.55);font-size:13.5px;font-weight:600;color:var(--text);
+    transition:background .25s,color .25s,border-color .25s}
+  .camp-btn i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1.6px solid var(--citrus);color:var(--citrus);font-style:normal;transition:inherit}
+  .camp-btn svg{width:14px;height:14px}
+  .camp-estado{
+    position:absolute;top:12px;right:12px;z-index:3;display:inline-flex;align-items:center;gap:6px;
+    font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;
+    padding:4px 10px;border-radius:999px;background:rgba(6,22,13,.68);color:var(--text-2);
+    border:1px solid rgba(244,239,224,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .camp-estado.ok{color:#A5F0C8;border-color:rgba(76,199,135,.45)}
+  .camp-estado.fin{color:var(--citrus-2);border-color:rgba(246,193,119,.45)}
+  .camp-estado.abre{color:#FFE2A8;border-color:rgba(242,169,60,.6);background:rgba(60,38,6,.62)}
+  .camp-estado i{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:pulso 2s ease-in-out infinite}
+  .camp-estado.parada{color:#FFC2BB;border-color:rgba(240,119,108,.55)}
+  .camp-estado.parada i{background:var(--bad);animation-name:pulso-rojo}
+  @keyframes pulso{0%,100%{box-shadow:0 0 0 0 rgba(76,199,135,.6)}50%{box-shadow:0 0 0 6px rgba(76,199,135,0)}}
+  @keyframes pulso-rojo{0%,100%{box-shadow:0 0 0 0 rgba(240,119,108,.65)}50%{box-shadow:0 0 0 6px rgba(240,119,108,0)}}
 
-  .panel-lotes{padding:8px 0 12px}
-  .seccion-titulo{font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin:14px 28px 12px}
-  .registros{display:flex;flex-direction:column}
-  .registro{display:flex;align-items:center;gap:16px;padding:14px 28px;border-top:1px solid var(--glass-border)}
-  .registro:nth-child(even){background:var(--glass-row)}
-  .registro .lote{font-size:17px;font-weight:600;min-width:80px}
-  .registro .tag{font-size:11.5px;padding:3px 9px;border-radius:999px;background:rgba(244,239,224,.10);color:var(--text-2);letter-spacing:.03em;white-space:nowrap}
-  .registro .proveedor{color:var(--text-2);font-size:14px;flex:1;min-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .registro .kg{font-size:17px;font-weight:600;color:var(--citrus-2);min-width:110px;text-align:right;white-space:nowrap}
-  .registro .hace{color:var(--text-muted);font-size:13px;min-width:80px;text-align:right;white-space:nowrap}
-  .vacio{padding:22px 28px;color:var(--text-muted);font-size:14.5px}
+  a.camp:hover,a.camp:focus-visible{transform:translateY(-7px);border-color:rgba(244,239,224,.5);box-shadow:0 30px 60px rgba(4,18,10,.55);outline:none}
+  a.camp:hover .camp-img,a.camp:focus-visible .camp-img{transform:scale(1.07)}
+  a.camp:hover .camp-btn,a.camp:focus-visible .camp-btn{background:var(--citrus);border-color:var(--citrus);color:#2B1B03}
+  a.camp:hover .camp-btn i,a.camp:focus-visible .camp-btn i{border-color:#2B1B03;color:#2B1B03}
+  a.camp:active{transform:translateY(-3px)}
 
-  .pie{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;font-size:12px;color:var(--text-muted)}
-  .pie a{text-decoration:none;color:var(--text-muted)}
-  .pie a:hover{color:var(--text-2)}
+  /* campañas que no están abiertas: visibles pero apagadas, sin interacción */
+  .camp.off{cursor:default}
+  .camp.off .camp-art{filter:saturate(.5) brightness(.72)}
+  .camp.off .camp-ico{opacity:.7}
+  .camp.off h2{color:var(--text-2)}
+  .camp.off .camp-sub{color:var(--text-muted)}
+  .camp.off .camp-btn{padding-right:16px;border-style:dashed;border-color:rgba(244,239,224,.26);color:var(--text-muted);background:rgba(6,24,14,.4)}
 
-  /* ---------- tablet ---------- */
+  .vacio{grid-column:1/-1;margin:0;padding:30px;text-align:center;color:var(--text-2);font-size:15px}
+
+  /* ---------- botón y cuadro «Gestionar campañas» ---------- */
+  .acciones{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .gestionar{display:inline-flex;align-items:center;gap:9px;cursor:pointer;padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;color:var(--text-2);
+    transition:background .2s,color .2s,border-color .2s}
+  .gestionar svg{width:18px;height:18px;color:var(--citrus);flex-shrink:0}
+  .gestionar:hover{background:rgba(244,239,224,.14);color:var(--text)}
+  .gestionar:focus-visible{outline:2px solid var(--citrus-2);outline-offset:2px}
+
+  .gestion{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 36px);padding:0;overflow:auto;color:var(--text);
+    border:1px solid var(--glass-border);border-radius:22px;background:rgba(9,30,19,.97);box-shadow:var(--shadow);color-scheme:dark}
+  .gestion::backdrop{background:rgba(3,14,8,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  .g-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px 8px}
+  .g-cab h2{font-family:'Fraunces',Georgia,serif;font-size:26px;font-weight:600}
+  .g-x{cursor:pointer;width:36px;height:36px;border-radius:50%;border:1px solid rgba(244,239,224,.3);background:transparent;font-size:22px;line-height:1;color:var(--text-2)}
+  .g-x:hover{background:rgba(244,239,224,.12);color:var(--text)}
+  .g-cuerpo{padding:0 24px 24px}
+  .g-nota{margin:0 0 16px;font-size:14px;line-height:1.5;color:var(--text-2)}
+  .g-msg{margin:0 0 14px;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.45;border:1px solid}
+  .g-msg.ok{color:#A5F0C8;border-color:rgba(76,199,135,.45);background:rgba(76,199,135,.1)}
+  .g-msg.bad{color:#FFC2BB;border-color:rgba(240,119,108,.55);background:rgba(240,119,108,.1)}
+  .g-fruta{padding:16px 0;border-top:1px solid rgba(244,239,224,.16)}
+  .g-fruta>h3{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;margin-bottom:10px}
+  .g-fruta .camp-ico{width:26px;height:26px;margin:0}
+  .g-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .g-camp{display:flex;align-items:flex-start;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;
+    background:rgba(244,239,224,.06);border:1px solid rgba(244,239,224,.14)}
+  .g-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .g-info strong{font-size:15.5px}
+  .g-info small{font-size:13px;color:var(--text-muted)}
+  .g-est{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+    border:1px solid rgba(244,239,224,.25);color:var(--text-2);vertical-align:2px}
+  .g-est.ok{color:#A5F0C8;border-color:rgba(76,199,135,.45)}
+  .g-est.fin{color:var(--citrus-2);border-color:rgba(246,193,119,.45)}
+  .g-est.abre{color:#FFE2A8;border-color:rgba(242,169,60,.6)}
+  .g-acc{display:flex;gap:8px;flex-wrap:wrap}
+  .g-btn{cursor:pointer;padding:8px 16px;border-radius:999px;border:1px solid rgba(244,239,224,.4);background:rgba(6,24,14,.55);font-size:13.5px;font-weight:600;color:var(--text);
+    transition:background .2s,color .2s,border-color .2s}
+  .g-btn:hover{background:rgba(244,239,224,.16)}
+  .g-btn.pri{background:var(--citrus);border-color:var(--citrus);color:#2B1B03}
+  .g-btn.pri:hover{background:var(--citrus-2);border-color:var(--citrus-2)}
+  .g-btn.pel{border-color:rgba(240,119,108,.6);color:#FFC2BB}
+  .g-btn:disabled{opacity:.55;cursor:default}
+  .g-btn:focus-visible,.g-x:focus-visible{outline:2px solid var(--citrus-2);outline-offset:2px}
+  .g-abrir,p.g-abrir{margin-top:12px}
+  .g-form{flex:1 1 100%;display:flex;flex-direction:column;gap:10px;margin-top:4px;padding-top:12px;border-top:1px dashed rgba(244,239,224,.2)}
+  .g-form label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--text-2)}
+  .g-form input[type=date]{width:210px;max-width:100%;padding:9px 12px;border-radius:10px;border:1px solid rgba(244,239,224,.35);background:rgba(244,239,224,.08);color:var(--text);font:inherit;font-size:15px}
+  .g-form input[type=date]:focus-visible{outline:2px solid var(--citrus-2);outline-offset:1px}
+  .g-ayuda{margin:0;font-size:13px;line-height:1.5;color:var(--text-muted)}
+  .g-ayuda.aviso{color:var(--citrus-2)}
+  .g-botones{display:flex;gap:8px;flex-wrap:wrap}
+  .g-otras{margin:16px 0 0;padding-top:14px;border-top:1px solid rgba(244,239,224,.16);font-size:13px;color:var(--text-muted)}
+
+  /* ---------- lema ---------- */
+  .lema{position:relative;margin-top:auto;padding:30px 6px 0;font-family:'Fraunces',Georgia,serif;font-style:italic;font-size:22px;line-height:1.35;text-shadow:0 2px 12px rgba(0,0,0,.3)}
+  .lema em{display:block;margin-left:28px;color:var(--citrus-2)}
+  .lema svg{position:absolute;left:-32px;top:-6px;width:560px;max-width:80vw;height:70px;pointer-events:none}
+
+  /* ---------- tablet y celular ---------- */
+  @media (max-width:1180px){
+    .campanas{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
   @media (max-width:820px){
-    body{padding:20px 14px}
-    .board{gap:14px}
-    .topbar{padding:14px 20px}
-    .mark{font-size:19px}
-    .clock .hora{font-size:17px}
-    .clock .fecha{font-size:11px}
-    .hero-corrida{padding:22px 22px;gap:16px}
-    .hc-nombre{font-size:34px}
-    .hc-desde{font-size:13px;margin-top:8px}
-    .hc-kg .valor{font-size:34px}
-    .alerta-parada{padding:16px 20px;gap:14px}
-    .alerta-icono{width:38px;height:38px}
-    .alerta-icono svg{width:20px;height:20px}
-    .alerta-texto .titulo{font-size:16px}
-    .alerta-texto .detalle{font-size:13px}
-    .alerta-tiempo .valor{font-size:23px}
-    .seccion-titulo{margin:12px 20px 10px}
-    /* una tarjeta por lote pasa a 2 líneas (lote/tipo/kg arriba,
-       proveedor/hace abajo) en vez de ir apretando cada columna hasta
-       que el proveedor no entre. */
-    .registro{
-      display:grid; padding:12px 20px; gap:3px 10px;
-      grid-template-columns:auto auto 1fr auto;
-      grid-template-areas:"lote tag . kg" "prov prov prov hace";
-    }
-    .registro .lote{grid-area:lote}
-    .registro .tag{grid-area:tag}
-    .registro .kg{grid-area:kg;min-width:0}
-    .registro .proveedor{grid-area:prov;white-space:normal;font-size:12.5px;line-height:1.3;min-width:0}
-    .registro .hace{grid-area:hace;min-width:0;font-size:11px}
-    .pie{padding:12px 20px;font-size:11px}
+    body{padding:20px 14px 22px}
+    .board{gap:18px}
+    .logo{padding-right:20px}
+    .logo-marca{font-size:40px}
+    .logo-marca .dot{width:8px;height:8px;margin-bottom:5px}
+    .logo-sub{font-size:11px;letter-spacing:.28em}
+    .reloj-pill{padding:8px 14px;gap:12px;font-size:12.5px}
+    .reloj-pill svg{width:17px;height:17px}
+    .selector h1{font-size:26px}
+    .lema{font-size:18px}
   }
-
-  /* ---------- celular ---------- */
-  @media (max-width:480px){
-    .mark-sub{display:none}
-    .hc-nombre{font-size:27px}
-    .hc-kg .valor{font-size:27px}
-    .hc-kg .etiqueta{font-size:11px}
+  @media (max-width:640px){
+    .campanas{grid-template-columns:1fr;gap:14px}
+    .camp,.camp-body{min-height:188px}
+    .camp h2{font-size:22px}
+    .cabecera{gap:12px}
+    .logo{border-right:0;padding-right:0}
+    .reloj-pill .sep{display:none}
+    .reloj-pill{flex-wrap:wrap;gap:6px 14px;border-radius:18px}
+    .periodos{padding-left:14px}
+    .periodos .etq{display:none}
+    .periodos button{padding:8px 14px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .camp{animation:none}
+    .camp,.camp-img,.camp-btn{transition:none}
+    a.camp:hover{transform:none}
+    a.camp:hover .camp-img{transform:none}
+    .camp-estado i{animation:none}
   }
 </style>
 </head>
@@ -151,47 +227,55 @@
 <canvas class="board-motes" id="motes" aria-hidden="true"></canvas>
 
 <div class="board">
-  <div class="topbar glass">
-    <a href="index.html" class="mark" title="Ir a Dashboards">
-      <div>
-        <div><span class="agro">agro</span><span class="dot"></span><span class="mar">mar</span></div>
-        <div class="mark-sub">Tablero de planta</div>
-      </div>
+  <header class="cabecera">
+    <a href="tablero.html" class="logo" title="Elegir campaña">
+      <span class="logo-marca"><span class="agro">agro</span><span class="dot"></span><span class="mar">mar</span></span>
+      <span class="logo-sub">Tablero de planta</span>
     </a>
-    <div class="clock">
-      <div class="hora num" id="reloj">--:--</div>
-      <div class="fecha" id="relojFecha">—</div>
+    <div class="reloj-pill glass" aria-live="off">
+      <span class="item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg>
+        <span id="relojFecha">—</span>
+      </span>
+      <i class="sep"></i>
+      <span class="item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+        <span id="reloj" class="num">--:--</span>
+      </span>
     </div>
-  </div>
+  </header>
 
-  <div class="alerta-parada" id="alertaParada">
-    <div class="alerta-icono">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5" stroke="#3B1D1B" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="16.4" r="1.15" fill="#3B1D1B"/><path d="M10.6 3.6c.62-1.07 2.18-1.07 2.8 0l8.2 14.2c.62 1.07-.16 2.4-1.4 2.4H3.8c-1.24 0-2.02-1.33-1.4-2.4l8.2-14.2Z" stroke="#3B1D1B" stroke-width="1.8" stroke-linejoin="round"/></svg>
+  <section class="selector">
+    <h1>Elige tu campaña</h1>
+    <div class="acciones">
+      <div class="periodos glass" role="group" aria-label="Campañas a mostrar" id="periodos"></div>
+      <button type="button" class="gestionar glass" id="btnGestionar" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        Gestionar campañas
+      </button>
     </div>
-    <div class="alerta-texto">
-      <div class="titulo">Parada en curso</div>
-      <div class="detalle" id="alertaDetalle">—</div>
-    </div>
-    <div class="alerta-tiempo">
-      <div class="valor num" id="alertaTiempo">—</div>
-      <div class="etiqueta">parada</div>
-    </div>
-  </div>
+  </section>
 
-  <div id="contenidoCorrida" class="glass"><div class="vacio">Cargando…</div></div>
+  <main class="campanas" id="campanas"></main>
 
-  <div class="glass panel-lotes">
-    <div class="seccion-titulo">Últimos lotes registrados</div>
-    <div id="listaRegistros"><div class="vacio">Cargando…</div></div>
-  </div>
-
-  <div class="pie glass">
-    <span>Actualización automática — sin intervención manual.</span>
-    <a href="corridas.html">Ir a Corridas →</a>
-  </div>
+  <footer class="lema">
+    <svg viewBox="0 0 560 70" fill="none" aria-hidden="true"><path d="M0 62C120 8 300 10 560 62" stroke="#F2A93C" stroke-width="1.6" opacity=".6"/></svg>
+    Cultivando calidad,
+    <em>cosechando futuro</em>
+  </footer>
 </div>
 
+<dialog class="gestion" id="gestion" aria-labelledby="gestionTitulo">
+  <div class="g-cab">
+    <h2 id="gestionTitulo">Gestionar campañas</h2>
+    <button type="button" class="g-x" id="gestionCerrar" aria-label="Cerrar">&times;</button>
+  </div>
+  <div class="g-cuerpo" id="gestionCuerpo" aria-live="polite"></div>
+</dialog>
+
 <script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
 <script>
 // motas de luz flotando - mismo dibujo que login.html, para que el tablero
 // se sienta parte de la misma identidad (foto de planta + partículas), no
@@ -255,127 +339,364 @@
   window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(medir, 200); });
 })();
 
+// ====================================================================================================
+// Tarjetas. Las campañas (fruta + fecha de inicio + fecha de fin) se definen en campanas.js; aquí solo se dibujan.
+//   «Actual»     → una tarjeta por fruta, con su campaña en curso (o la que abre pronto).
+//   «Anteriores» → una tarjeta por cada campaña que ya terminó.
+// ====================================================================================================
+const ESTADOS = {
+  en_curso:   { pill: "En curso",     clase: "ok",   boton: "Ingresar",       entra: true },
+  finalizada: { pill: "Finalizada",   clase: "fin",  boton: "Ver campaña",    entra: true },
+  proxima:    { pill: "Abre pronto",  clase: "abre", boton: "Aún no abre",    entra: false },
+  ninguna:    { pill: "Próximamente", clase: "",     boton: "No disponible",  entra: false },
+};
+
+const SVG = (c) => `<svg class="camp-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c}</svg>`;
+const ICONOS = {
+  naranja:  SVG('<circle cx="22" cy="28" r="14"/><path d="M22 14c0-3 1-5 3-7"/><path d="M24 11c3-5 10-6 14-4-2 5-9 8-14 4Z"/><path d="M18 14c2 1.6 6 1.6 8 0"/>'),
+  maracuya: SVG('<circle cx="24" cy="27" r="15"/><circle cx="24" cy="27" r="8.5" stroke-dasharray="1.2 3.6"/><path d="M24 12c1-4 4-6 8-6-.5 4-3.500 6.500-8 6Z"/>'),
+  durazno:  SVG('<path d="M24 14C14 10 7 18 8 28c1 10 10 15 16 14 6 1 15-4 16-14 1-10-6-18-16-14Z"/><path d="M24 14c-4 8-4 20 1 28"/><path d="M25 13c2-6 8-8 12-6-2 5-7 7-12 6Z"/>'),
+  fresa:    SVG('<path d="M24 42C12 34 7 24 11 18c4-5 10-4 13-1 3-3 9-4 13 1 4 6-1 16-13 24Z"/><path d="M16 14l8 4 8-4M24 18V9"/><path d="M18 25h.01M24 29h.01M30 25h.01M21 34h.01M27 34h.01M24 23h.01" stroke-width="2.6"/>'),
+  kion:     SVG('<path d="M9 31c-2-4 2-8 6-7l1-6c0-4 6-5 7-1l1-4c1-4 7-3 7 1l-.5 8c5-1 9 2 7.500 7-1.500 5-8 8-14 8-6 2-12 0-15-6Z"/><path d="M14 31c1.500-1 3-1 4.500 0M24 30c1.500-1 3-1 4.500 0M21 20l3 2M30 16l2 3"/>'),
+  pina:     SVG('<ellipse cx="24" cy="31" rx="10.500" ry="13"/><path d="M17 24l14 14M31 24L17 38M15.500 31h17"/><path d="M24 18c-4-6-6-8-9-11M24 18c0-8 0-11 0-14M24 18c4-6 6-8 9-11"/>'),
+  sandia:   SVG('<path d="M5 21h38a19 19 0 0 1-38 0Z"/><path d="M10 25a14 14 0 0 0 28 0"/><path d="M17 28.500h.01M24 31.500h.01M31 28.500h.01M21 35h.01M27 35h.01" stroke-width="2.6"/>'),
+  mango:    SVG('<path d="M14 18C18 8 34 8 38 20c4 12-4 22-14 22S8 32 14 18Z"/><path d="M22 10c1-5 7-6 11-4-1 5-6 7-11 4Z"/><path d="M26 18c3 2 5 5 5 9"/>'),
+};
+
+// El orden es el del diseño. Naranja y maracuyá son las únicas campañas con datos en el panel.
+const FRUTAS = [
+  { slug: "naranja",  nombre: "Naranja",  href: "index.html",    c1: "#F5A623" },
+  { slug: "maracuya", nombre: "Maracuyá", href: "maracuya.html", c1: "#E8C52E" },
+  { slug: "fresa",    nombre: "Fresa",    c1: "#E0404F" },
+  { slug: "mango",    nombre: "Mango",    c1: "#F2C230" },
+  { slug: "kion",     nombre: "Kion",     c1: "#C9A36A" },
+  { slug: "pina",     nombre: "Piña",     c1: "#F0C419" },
+  { slug: "sandia",   nombre: "Sandía",   c1: "#58C26A" },
+  { slug: "durazno",  nombre: "Durazno",  c1: "#F2A07A" },
+];
+
+const FLECHA = '<i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></i>';
+
+const MODOS = { actual: "Actual", anteriores: "Anteriores" };
+let modo = "actual";
+try { const g = localStorage.getItem("campanaModo"); if (g in MODOS) modo = g; } catch (e) { /* sin almacenamiento: se usa «Actual» */ }
+
+let vivo = null;        // corrida en curso de naranja: { nombre, parada }
+let diaDibujado = "";
+
+function tarjeta(f, i, camp) {
+  const est = camp ? Campanas.estado(camp) : "ninguna";
+  const e = ESTADOS[est];
+  const pill = est === "proxima" ? `Abre ${Campanas.fechaCorta(camp.inicio)}`
+    : est === "en_curso" && camp.fin ? `Termina ${camp.fin === Campanas.hoy() ? "hoy" : Campanas.fechaCorta(camp.fin)}` : e.pill;
+  const etq = camp ? Campanas.etiqueta(camp) : "";
+  const sub = camp ? `Campaña ${camp.fin ? etq : etq.toLowerCase()}` : "Aún sin campaña";
+  const etiqueta = e.entra ? `href="${f.href}" aria-label="Entrar a la campaña de ${f.nombre}: ${sub.toLowerCase()}"` : 'aria-disabled="true"';
+  const tag = e.entra ? "a" : "div";
+  return `<${tag} class="camp ${e.entra ? "on" : "off"}" ${etiqueta} data-slug="${f.slug}" data-inicio="${camp ? camp.inicio : ""}" data-activa="${est === "en_curso" ? 1 : 0}" style="--i:${i};--c1:${f.c1}">
+    <div class="camp-art"><img class="camp-img" src="campanas/${f.slug}.jpg" alt="" loading="lazy" decoding="async"></div>
+    <span class="camp-estado ${e.clase}">${pill}</span>
+    <div class="camp-body">
+      ${ICONOS[f.slug]}
+      <h2>${f.nombre}</h2>
+      <div class="camp-sub">${sub}</div>
+      <span class="camp-btn">${e.boton}${e.entra ? FLECHA : ""}</span>
+    </div>
+  </${tag}>`;
+}
+
+// La corrida en curso (y si hay una parada abierta) ya no ocupa el tablero: queda como aviso en la tarjeta de naranja,
+// que es la campaña que se registra en vivo.
+function aplicarVivo() {
+  const carta = document.querySelector('.camp[data-slug="naranja"][data-activa="1"]');
+  if (!carta || !vivo) return;
+  const pill = carta.querySelector(".camp-estado");
+  pill.className = "camp-estado " + (vivo.parada ? "parada" : "ok");
+  pill.innerHTML = `<i></i>${vivo.parada ? "Parada en curso" : "Corrida en curso"}`;
+  pill.title = vivo.nombre;
+}
+
+function dibujarCampanas() {
+  diaDibujado = Campanas.hoy();
+  const caja = document.getElementById("campanas");
+  if (modo === "anteriores") {
+    const previas = Campanas.finalizadas().filter((c) => FRUTAS.some((f) => f.slug === c.fruta));
+    caja.innerHTML = previas.length
+      ? previas.map((c, i) => tarjeta(FRUTAS.find((f) => f.slug === c.fruta), i, c)).join("")
+      : '<p class="vacio glass">Todavía no hay campañas anteriores.</p>';
+  } else {
+    caja.innerHTML = FRUTAS.map((f, i) => tarjeta(f, i, Campanas.vigente(f.slug))).join("");
+  }
+  aplicarVivo();
+}
+
+function dibujarModos() {
+  document.getElementById("periodos").innerHTML = '<span class="etq">Campaña</span>' +
+    Object.entries(MODOS).map(([m, texto]) => `<button type="button" data-m="${m}" aria-pressed="${m === modo}">${texto}</button>`).join("");
+}
+
+document.getElementById("periodos").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-m]");
+  if (!b || b.dataset.m === modo) return;
+  modo = b.dataset.m;
+  try { localStorage.setItem("campanaModo", modo); } catch (e) { /* no pasa nada */ }
+  document.querySelectorAll("#periodos button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.m === modo)));
+  dibujarCampanas();
+});
+
+// al entrar a una campaña se recuerda cuál fue, para que las pantallas de esa fruta muestren solo sus datos
+document.getElementById("campanas").addEventListener("click", (ev) => {
+  const a = ev.target.closest("a.camp.on");
+  if (a && a.dataset.inicio) Campanas.elegir(a.dataset.slug, a.dataset.inicio);
+});
+
+
+// ====================================================================================================
+// Gestionar campañas: abrir una nueva, finalizar la actual, cambiar la fecha de una que aún no empieza, quitarla o reabrirla.
+// Las campañas se guardan en el servidor (campanas.py); aquí solo se piden las fechas y se muestran sus avisos.
+// ====================================================================================================
+const dlg = document.getElementById("gestion");
+const cuerpoG = document.getElementById("gestionCuerpo");
+let gdatos = null;                     // respuesta de /api/campanas?actividad=1
+let gform = null;                      // acción a medio hacer: { tipo, id, fruta }
+let gmsg = null;                       // aviso arriba del cuadro: { texto, clase }
+let gocupado = false;
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dos = (n) => String(n).padStart(2, "0");
+function masDias(iso, n) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const x = new Date(a, m - 1, d + n);
+  return `${x.getFullYear()}-${dos(x.getMonth() + 1)}-${dos(x.getDate())}`;
+}
+const mayor = (a, b) => (a > b ? a : b);
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+function formularioG(c, fruta) {
+  const f = gform, hoy = gdatos.hoy;
+  const botones = (texto, clase) => `<div class="g-botones"><button type="button" class="g-btn ${clase}" data-g="confirmar"${gocupado ? " disabled" : ""}>${texto}</button><button type="button" class="g-btn" data-g="cancelar"${gocupado ? " disabled" : ""}>Cancelar</button></div>`;
+  if (f.tipo === "finalizar") {
+    const ultima = c.ultima_actividad;
+    const minimo = ultima ? mayor(c.inicio, ultima) : c.inicio;
+    const propuesta = ultima ? minimo : mayor(hoy, c.inicio);
+    const abiertas = c.corridas_abiertas || 0;
+    return `<form class="g-form" data-g="formulario">
+      <label>Último día de la campaña<input type="date" id="gFecha" value="${propuesta}" min="${minimo}" required></label>
+      <p class="g-ayuda">${ultima ? `Se propone la fecha de la última corrida (${Campanas.fechaCorta(ultima)}).` : "Esta campaña todavía no tiene corridas: se propone hoy."}
+        Después de ese día ya no se podrán crear corridas en esta campaña. Sus datos se conservan y se consultan en «Anteriores».</p>
+      ${abiertas ? `<p class="g-ayuda aviso">Tiene ${plural(abiertas, "corrida abierta", "corridas abiertas")}. Conviene finalizarlas antes de cerrar la campaña.</p>` : ""}
+      ${botones("Finalizar campaña", "pri")}
+    </form>`;
+  }
+  if (f.tipo === "inicio") {
+    return `<form class="g-form" data-g="formulario">
+      <label>Primer día de la campaña<input type="date" id="gFecha" value="${c.inicio}" required></label>
+      <p class="g-ayuda">Solo se puede mover mientras la campaña no haya empezado.</p>
+      ${botones("Guardar fecha", "pri")}
+    </form>`;
+  }
+  if (f.tipo === "quitar") {
+    return `<div class="g-form"><p class="g-ayuda aviso">¿Quitar la campaña «${esc(Campanas.etiqueta(c))}» de ${esc(fruta)}? Todavía no empezó, así que no tiene corridas.</p>${botones("Quitar campaña", "pel")}</div>`;
+  }
+  return `<div class="g-form"><p class="g-ayuda aviso">¿Reabrir la campaña «${esc(Campanas.etiqueta(c))}» de ${esc(fruta)}? Volverá a quedar abierta, sin fecha de fin.</p>${botones("Reabrir campaña", "pri")}</div>`;
+}
+
+function filaG(c, esUltima, fruta) {
+  const hoy = gdatos.hoy, est = Campanas.estado(c, hoy);
+  const clase = est === "en_curso" ? "ok" : est === "proxima" ? "abre" : "fin";
+  const partes = [`desde el ${Campanas.fechaCorta(c.inicio)}`];
+  if (c.fin) partes.push(`hasta el ${Campanas.fechaCorta(c.fin)}`);
+  if (c.corridas != null) partes.push(plural(c.corridas, "corrida", "corridas"));
+  let acciones = "";
+  if (!c.fin && est === "en_curso") acciones = `<button type="button" class="g-btn" data-g="finalizar" data-id="${c.id}">Finalizar campaña</button>`;
+  else if (!c.fin) acciones = `<button type="button" class="g-btn" data-g="inicio" data-id="${c.id}">Cambiar fecha</button><button type="button" class="g-btn pel" data-g="quitar" data-id="${c.id}">Quitar</button>`;
+  else if (esUltima) acciones = `<button type="button" class="g-btn" data-g="reabrir" data-id="${c.id}">Reabrir campaña</button>`;
+  const enForm = gform && gform.id === c.id;
+  return `<li class="g-camp"><div class="g-info"><span><strong>${esc(Campanas.etiqueta(c))}</strong><span class="g-est ${clase}">${esc(Campanas.textoEstado(c, hoy))}</span></span>
+      <small>${esc(partes.join(" · "))}</small></div>
+      ${enForm ? "" : `<div class="g-acc">${acciones}</div>`}
+      ${enForm ? formularioG(c, fruta) : ""}</li>`;
+}
+
+function seccionG(slug, nombre) {
+  const lista = gdatos.campanas.filter((c) => c.fruta === slug).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const ultima = lista[lista.length - 1];
+  const abierta = lista.find((c) => !c.fin);
+  const hayAbierta = !!abierta;
+  const filas = [...lista].reverse().map((c) => filaG(c, c === ultima, nombre)).join("");
+  let abrir = "";
+  if (!hayAbierta) {
+    if (gform && gform.tipo === "abrir" && gform.fruta === slug) {
+      const minimo = ultima && ultima.fin ? masDias(ultima.fin, 1) : "";
+      const propuesta = minimo ? mayor(gdatos.hoy, minimo) : gdatos.hoy;
+      abrir = `<form class="g-form" data-g="formulario">
+        <label>Primer día de la campaña<input type="date" id="gFecha" value="${propuesta}"${minimo ? ` min="${minimo}"` : ""} required></label>
+        <p class="g-ayuda">Con una fecha futura la campaña queda como «Abre pronto» y empieza sola ese día.${minimo ? ` La anterior termina el ${Campanas.fechaCorta(ultima.fin)}.` : ""}</p>
+        <div class="g-botones"><button type="button" class="g-btn pri" data-g="confirmar"${gocupado ? " disabled" : ""}>Abrir campaña</button><button type="button" class="g-btn" data-g="cancelar"${gocupado ? " disabled" : ""}>Cancelar</button></div>
+      </form>`;
+    } else {
+      abrir = `<button type="button" class="g-btn pri g-abrir" data-g="abrir" data-fruta="${slug}">Abrir campaña</button>`;
+    }
+  } else if (Campanas.estado(abierta, gdatos.hoy) === "en_curso") {
+    // relevo: la campaña en curso termina el día anterior al primer día de la nueva, todo en una sola confirmación
+    if (gform && gform.tipo === "relevo" && gform.fruta === slug) {
+      const ultima = abierta.ultima_actividad;
+      const minimo = mayor(masDias(abierta.inicio, 1), ultima ? masDias(ultima, 1) : "");
+      const propuesta = mayor(minimo, masDias(gdatos.hoy, 1));
+      const sinCerrar = abierta.corridas_abiertas || 0;
+      abrir = `<form class="g-form" data-g="formulario">
+        <label>Primer día de la campaña nueva<input type="date" id="gFecha" value="${propuesta}" min="${minimo}" required></label>
+        <p class="g-ayuda" id="gResumen" data-etq="${esc(Campanas.etiqueta(abierta))}"></p>
+        ${sinCerrar ? `<p class="g-ayuda aviso">La campaña actual tiene ${plural(sinCerrar, "corrida abierta", "corridas abiertas")}. Conviene finalizarlas antes de cambiar de campaña.</p>` : ""}
+        <div class="g-botones"><button type="button" class="g-btn pri" data-g="confirmar"${gocupado ? " disabled" : ""}>Abrir nueva campaña</button><button type="button" class="g-btn" data-g="cancelar"${gocupado ? " disabled" : ""}>Cancelar</button></div>
+      </form>`;
+    } else {
+      abrir = `<button type="button" class="g-btn pri g-abrir" data-g="relevo" data-fruta="${slug}">Abrir nueva campaña</button>`;
+    }
+  } else {
+    abrir = `<p class="g-ayuda g-abrir">Ya tiene una campaña programada (abre el ${esc(Campanas.fechaCorta(abierta.inicio))}). Para abrir otra, cambie su fecha o quítela.</p>`;
+  }
+  const ico = ICONOS[slug] || "";
+  return `<section class="g-fruta" aria-label="Campañas de ${esc(nombre)}"><h3>${ico}${esc(nombre)}</h3>
+    ${filas ? `<ul class="g-lista">${filas}</ul>` : '<p class="g-ayuda">Todavía no tiene ninguna campaña.</p>'}${abrir}</section>`;
+}
+
+function pintarGestion() {
+  if (!gdatos) return;
+  const con = FRUTAS.filter((f) => gdatos.frutas[f.slug]);
+  const sin = FRUTAS.filter((f) => !gdatos.frutas[f.slug]).map((f) => f.nombre);
+  cuerpoG.innerHTML = `<p class="g-nota">Una campaña va de su primer día a su último día. Cada corrida pertenece a la campaña en cuyas fechas cae, así que abrir o finalizar una campaña no modifica ningún dato de producción.</p>` +
+    (gmsg ? `<p class="g-msg ${gmsg.clase}" role="${gmsg.clase === "bad" ? "alert" : "status"}">${esc(gmsg.texto)}</p>` : "") +
+    con.map((f) => seccionG(f.slug, f.nombre)).join("") +
+    (sin.length ? `<p class="g-otras">${esc(sin.join(", "))}: todavía no tienen pantallas en el panel; su campaña se podrá abrir cuando las tengan.</p>` : "");
+  const fecha = document.getElementById("gFecha");
+  if (fecha && !fecha.dataset.enfocado) { fecha.dataset.enfocado = "1"; fecha.focus(); }
+  actualizarResumen();
+}
+
+// en el relevo, explica con las fechas elegidas qué pasa con la campaña actual
+function actualizarResumen() {
+  const r = document.getElementById("gResumen"), campo = document.getElementById("gFecha");
+  if (!r || !campo || !campo.value) return;
+  r.textContent = `La campaña actual «${r.dataset.etq}» terminará el ${Campanas.fechaCorta(masDias(campo.value, -1))} y la nueva empezará el ${Campanas.fechaCorta(campo.value)}. Los datos de la actual se conservan en «Anteriores».`;
+}
+
+async function traerGestion() {
+  gdatos = await apiGet("/api/campanas?actividad=1");
+  Campanas.cargar(gdatos.campanas);          // las demás pantallas y las tarjetas usan la misma lista
+  dibujarCampanas();
+}
+
+async function recargarGestion() { await traerGestion(); pintarGestion(); }
+
+// ¿la acción a medio hacer sigue teniendo sentido con los datos al día? (otra persona pudo haber cambiado la campaña mientras tanto)
+function accionVigente(f) {
+  if (!f) return false;
+  if (f.tipo === "abrir") return !gdatos.campanas.some((x) => x.fruta === f.fruta && !x.fin);
+  if (f.tipo === "relevo") return gdatos.campanas.some((x) => x.fruta === f.fruta && !x.fin && Campanas.estado(x, gdatos.hoy) === "en_curso");
+  const c = gdatos.campanas.find((x) => x.id === f.id);
+  if (!c) return false;
+  if (f.tipo === "finalizar") return !c.fin;
+  if (f.tipo === "reabrir") return !!c.fin;
+  return !c.fin && Campanas.estado(c, gdatos.hoy) === "proxima";          // cambiar fecha o quitar
+}
+
+async function abrirGestion() {
+  gform = null; gmsg = null; gdatos = null;
+  cuerpoG.innerHTML = '<p class="g-nota">Cargando campañas…</p>';
+  if (!dlg.open) dlg.showModal();
+  try { await recargarGestion(); }
+  catch (e) { cuerpoG.innerHTML = `<p class="g-msg bad" role="alert">No se pudieron leer las campañas: ${esc(e.message || "sin conexión con el servidor")}</p>`; }
+}
+
+async function confirmarGestion() {
+  const f = gform;
+  if (!f || gocupado) return;
+  const campo = document.getElementById("gFecha");
+  const fecha = campo ? campo.value : "";
+  if (campo && !fecha) { gmsg = { texto: "Elija una fecha.", clase: "bad" }; pintarGestion(); return; }
+  const c = f.id ? gdatos.campanas.find((x) => x.id === f.id) : null;
+  const nombre = gdatos.frutas[c ? c.fruta : f.fruta];
+  gocupado = true; pintarGestion();
+  try {
+    let ok;
+    if (f.tipo === "finalizar") { await apiPost(`/api/campanas/${f.id}/finalizar`, { fin: fecha }); ok = `Campaña ${Campanas.etiqueta({ inicio: c.inicio, fin: fecha })} de ${nombre} finalizada: su último día es el ${Campanas.fechaCorta(fecha)}.`; }
+    else if (f.tipo === "abrir") { await apiPost("/api/campanas", { fruta: f.fruta, inicio: fecha }); ok = `Campaña de ${nombre} abierta desde el ${Campanas.fechaCorta(fecha)}.`; }
+    else if (f.tipo === "relevo") {
+      const antes = gdatos.campanas.find((x) => x.fruta === f.fruta && !x.fin);
+      const fin = masDias(fecha, -1);
+      await apiPost("/api/campanas", { fruta: f.fruta, inicio: fecha, cerrar_actual: true });
+      ok = `Campaña de ${nombre} abierta desde el ${Campanas.fechaCorta(fecha)}. La anterior (${Campanas.etiqueta({ inicio: antes.inicio, fin })}) termina el ${Campanas.fechaCorta(fin)}.`;
+    }
+    else if (f.tipo === "inicio") { await apiPost(`/api/campanas/${f.id}/inicio`, { inicio: fecha }); ok = `La campaña de ${nombre} ahora empieza el ${Campanas.fechaCorta(fecha)}.`; }
+    else if (f.tipo === "quitar") { await apiDelete(`/api/campanas/${f.id}`); ok = `Campaña de ${nombre} quitada.`; }
+    else { await apiPost(`/api/campanas/${f.id}/reabrir`, {}); ok = `Campaña de ${nombre} reabierta.`; }
+    gform = null; gmsg = { texto: ok, clase: "ok" };
+    gocupado = false;
+    await recargarGestion();
+  } catch (e) {
+    gocupado = false;
+    gmsg = { texto: e.message || "No se pudo guardar el cambio.", clase: "bad" };
+    try { await traerGestion(); if (!accionVigente(gform)) gform = null; } catch (e2) { /* sin conexión: se deja el aviso tal cual */ }
+    pintarGestion();
+  }
+}
+
+cuerpoG.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-g]");
+  if (!b || b.disabled) return;
+  const accion = b.dataset.g;
+  if (accion === "cancelar") { gform = null; gmsg = null; pintarGestion(); return; }
+  if (accion === "confirmar") { confirmarGestion(); return; }
+  gmsg = null;
+  if (accion === "abrir" || accion === "relevo") gform = { tipo: accion, fruta: b.dataset.fruta };
+  else gform = { tipo: accion, id: Number(b.dataset.id) };
+  pintarGestion();
+});
+cuerpoG.addEventListener("submit", (ev) => { ev.preventDefault(); confirmarGestion(); });
+cuerpoG.addEventListener("input", (ev) => { if (ev.target.id === "gFecha") actualizarResumen(); });
+document.getElementById("btnGestionar").addEventListener("click", abrirGestion);
+document.getElementById("gestionCerrar").addEventListener("click", () => dlg.close());
+dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close();});   // un clic fuera del cuadro lo cierra
+dlg.addEventListener("close", () => { gform = null; gmsg = null; });
+
 const REFRESCO_DATOS_MS = 45000;
 
-let estado = { corrida: null, registros: [], paradaActiva: null };
-
-function fmtHoraReloj(d) {
-  return d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" });
-}
+function fmtHoraReloj(d) { return d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" }); }
 function fmtFechaReloj(d) {
   const s = d.toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
-
-function transcurrido(desde) {
-  const ms = Date.now() - new Date(desde).getTime();
-  const min = Math.max(0, Math.round(ms / 60000));
-  if (min < 60) return `${min}m`;
-  const h = Math.floor(min / 60), m = min % 60;
-  return `${h}h ${m}m`;
-}
-function haceTexto(desde) {
-  const ms = Date.now() - new Date(desde).getTime();
-  const min = Math.max(0, Math.round(ms / 60000));
-  if (min < 1) return "recién";
-  if (min < 60) return `hace ${min} min`;
-  const h = Math.floor(min / 60), m = min % 60;
-  return `hace ${h}h${m ? " " + m + "m" : ""}`;
-}
-function tagAlmacen(t) {
-  return t === "BINES" ? "Bines" : t === "SILO" ? "Silo" : "—";
-}
-
 function actualizarReloj() {
   const ahora = new Date();
+  if (diaDibujado && Campanas.hoy() !== diaDibujado) dibujarCampanas();      // cambió el día: una campaña puede haber abierto o cerrado
   document.getElementById("reloj").textContent = fmtHoraReloj(ahora);
   document.getElementById("relojFecha").textContent = fmtFechaReloj(ahora);
 }
 
-function renderizar() {
-  const contCorrida = document.getElementById("contenidoCorrida");
-  const contRegistros = document.getElementById("listaRegistros");
-  const alerta = document.getElementById("alertaParada");
-
-  if (estado.paradaActiva) {
-    alerta.classList.add("activa");
-    const p = estado.paradaActiva;
-    document.getElementById("alertaDetalle").textContent =
-      [p.tipo_parada, p.area_proceso].filter(Boolean).join(" · ") || "Sin detalle registrado";
-    document.getElementById("alertaTiempo").textContent = transcurrido(p.hora_inicio);
-  } else {
-    alerta.classList.remove("activa");
-  }
-
-  if (!estado.corrida) {
-    contCorrida.innerHTML = '<div class="vacio">No hay ninguna corrida en curso en este momento.</div>';
-    contRegistros.innerHTML = '<div class="vacio">—</div>';
-    return;
-  }
-
-  const c = estado.corrida;
-  contCorrida.innerHTML = `
-    <div class="hero-corrida">
-      <div>
-        <div class="hc-label"><span class="live-dot"></span> Corrida en curso</div>
-        <h1 class="hc-nombre">${escapeHtml(c.nombre)}</h1>
-        <div class="hc-desde">Desde las ${new Date(c.fecha_inicio).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" })} · hace ${transcurrido(c.fecha_inicio)}</div>
-      </div>
-      <div class="hc-kg">
-        <div class="valor num">${fmtKg(c.kg_asignados_total)}</div>
-        <div class="etiqueta">kg registrados</div>
-      </div>
-    </div>
-  `;
-
-  if (!estado.registros.length) {
-    contRegistros.innerHTML = '<div class="vacio">Todavía no hay ningún lote registrado en esta corrida.</div>';
-    return;
-  }
-  contRegistros.innerHTML = `<div class="registros">${estado.registros.map((a) => `
-    <div class="registro">
-      <div class="lote num">#${a.lote_numero}</div>
-      <div class="tag">${tagAlmacen(a.tipo_almacen_origen)}</div>
-      <div class="proveedor">${escapeHtml(a.proveedor || "—")}</div>
-      <div class="kg num">${a.kg_asignados !== null ? fmtKg(a.kg_asignados) + " kg" : "pendiente"}</div>
-      <div class="hace">${haceTexto(a.creado_en)}</div>
-    </div>
-  `).join("")}</div>`;
-}
-
-async function cargarDatos() {
+async function actualizarVivoNaranja() {
   try {
     const corridas = await apiGet("/api/corridas");
-    const activas = corridas.filter((c) => c.fecha_final === null);
-    const corrida = activas[0] || null;
-
-    if (!corrida) {
-      estado = { corrida: null, registros: [], paradaActiva: null };
-      renderizar();
-      return;
-    }
-
-    const [registros, paradas] = await Promise.all([
-      apiGet(`/api/corridas/${corrida.id}/asignaciones`),
-      apiGet(`/api/corridas/${corrida.id}/paradas`),
-    ]);
-    estado = {
-      corrida,
-      registros: registros.slice(0, 5),
-      paradaActiva: paradas.find((p) => p.hora_fin === null) || null,
-    };
-    renderizar();
-  } catch (e) {
-    document.getElementById("contenidoCorrida").innerHTML =
-      `<div class="vacio">No se pudo actualizar (${escapeHtml(e.message)}) — reintentando…</div>`;
-  }
+    const activa = corridas.find((c) => c.fecha_final === null);
+    if (!activa) { vivo = null; dibujarCampanas(); return; }
+    let parada = false;
+    try {
+      const paradas = await apiGet(`/api/corridas/${activa.id}/paradas`);
+      parada = paradas.some((p) => p.hora_fin === null);
+    } catch (e) { /* sin el dato de paradas se muestra solo la corrida */ }
+    const antes = JSON.stringify(vivo);
+    vivo = { nombre: activa.nombre, parada };
+    if (JSON.stringify(vivo) !== antes) aplicarVivo();
+  } catch (e) { /* si falla, la tarjeta queda con su estado normal */ }
 }
 
 actualizarReloj();
 setInterval(actualizarReloj, 1000);
-setInterval(renderizar, 1000);
-cargarDatos();
-setInterval(cargarDatos, REFRESCO_DATOS_MS);
+dibujarModos();
+dibujarCampanas();
+Campanas.refrescar().then((cambio) => { if (cambio) dibujarCampanas(); });      // por si otra persona abrió o cerró una campaña
+actualizarVivoNaranja();
+setInterval(actualizarVivoNaranja, REFRESCO_DATOS_MS);
 </script>
 </body>
 </html>

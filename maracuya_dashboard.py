@@ -1,0 +1,239 @@
+"""Datos ya agregados para el Dashboards de la campaña maracuyá.
+
+Mismas reglas y misma forma que `dashboard.py` (naranja), para que la pantalla se vea y se lea igual:
+
+  * MP procesada de una corrida = la materia prima de su hoja de producción (si no la trae, la suma de sus lotes).
+  * Rendimiento de una corrida = el de su hoja (producto terminado ÷ MP). Por tipo y en el total se pondera por MP
+    (Σ rendimiento × MP ÷ Σ MP): nunca se promedian porcentajes sueltos.
+  * La comparación del rendimiento de cada tipo es contra su ÚLTIMA corrida anterior al período, no contra el período anterior.
+
+Aquí no hay acceso a la base: son funciones puras sobre las filas que les pasa maracuya.py, para poder probarlas.
+"""
+import re
+import unicodedata
+from collections import defaultdict
+from datetime import date, datetime
+
+from dashboard import _min_parada, _serie, _top, granularidad, minutos_de_planta, ventana_anterior      # los períodos, las series y las paradas se calculan igual que en naranja
+
+TIPOS = ["JSA", "JCC", "JSC"]
+OTRO = "Otro"
+
+
+def _f(v):
+    return float(v) if v is not None else None
+
+
+def _dia(v):
+    if v is None:
+        return None
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    return datetime.fromisoformat(str(v)[:10]).date()
+
+
+def clave_nombre(nombre) -> str:
+    """Clave para reconocer el mismo nombre escrito distinto en las hojas: sin mayúsculas, tildes, puntos ni comas, y con las
+    siglas unificadas («S.A.C.», «S.A.C» y «SAC» son lo mismo). Solo sirve para agrupar: lo que se muestra es la escritura más usada."""
+    t = unicodedata.normalize("NFKD", str(nombre or "").upper())
+    t = "".join(ch for ch in t if not unicodedata.combining(ch))
+    t = re.sub(r"[.,;]", " ", t)
+    for sigla in ("SAC", "SRL", "EIRL", "SA"):
+        t = re.sub(r"\b" + r"\s*".join(sigla) + r"\b", sigla, t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+_MESES_NOMBRE = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"]        # abreviados, como se escriben en la planta
+
+
+def nombre_de_codigo(codigo, defecto=None) -> str:
+    """El nombre con que se muestra una corrida, con el mes abreviado y guiones, a partir de su código de lote de producto
+    terminado: MY-260710-JCC -> «10-Jul-JCC»; si ese día hubo otra del mismo tipo, MY-260710-JCC-2 -> «10-Jul-JCC (2)».
+    Si el código no tiene esa forma se devuelve `defecto` (o, sin él, el código tal cual)."""
+    m = re.fullmatch(r"MY-(\d{2})(\d{2})(\d{2})-(.+?)(?:-(\d+))?", str(codigo or "").strip().upper())
+    if not m or not 1 <= int(m.group(2)) <= 12:
+        return defecto if defecto is not None else str(codigo or "")
+    _, mes, dia, tipo, k = m.groups()
+    return f"{dia}-{_MESES_NOMBRE[int(mes) - 1]}-{tipo}" + (f" ({k})" if k else "")
+
+
+def tipo_de(c) -> str:
+    t = (c.get("tipo_proceso") or "").strip().upper()
+    return t if t in TIPOS else OTRO
+
+
+def fmt_kg(n) -> str:
+    return f"{round(float(n)):,}" if n is not None else "—"
+
+
+def avisos_corrida(c) -> list:
+    """Diferencias de una hoja que conviene revisar. No se corrigen: se muestran tal como vienen.
+
+    `c` trae el resumen de la corrida y, ya sumados, los datos de sus lotes: n_lotes, suma_lotes_kg, sin_proveedor,
+    sin_procedencia, sin_brix."""
+    avisos = []
+    suma, mp = _f(c.get("suma_lotes_kg")), _f(c.get("mp_kg"))
+    if c.get("n_lotes") and mp is not None and suma is not None and abs(suma - mp) > 1:
+        avisos.append(f"La suma de los lotes de la hoja ({fmt_kg(suma)} kg) no coincide con la materia prima de su resumen ({fmt_kg(mp)} kg).")
+    tambores, peso, pt = c.get("tambores"), _f(c.get("peso_tambor_kg")), _f(c.get("pt_kg"))
+    if tambores and peso and pt is not None:
+        nominal = tambores * peso
+        if abs(nominal - pt) > 1:
+            avisos.append(f"Los kg de producto terminado de la hoja ({fmt_kg(pt)} kg) no son iguales a {tambores} tambores × {fmt_kg(peso)} kg ({fmt_kg(nominal)} kg).")
+    for clave, etiqueta in (("sin_proveedor", "proveedor"), ("sin_procedencia", "procedencia"), ("sin_brix", "brix de recepción")):
+        n = c.get(clave) or 0
+        if n:
+            avisos.append(f"{n} {'lote' if n == 1 else 'lotes'} sin {etiqueta} en la hoja.")
+    return avisos
+
+
+def fila_de(c) -> dict:
+    """Una corrida lista para los cálculos (y para la tabla de detalle)."""
+    suma = _f(c.get("suma_lotes_kg"))
+    mp = _f(c.get("mp_kg"))
+    if mp is None:
+        mp = suma or 0.0
+    pt = _f(c.get("pt_kg"))
+    rend = _f(c.get("rendimiento"))
+    if rend is None and pt and mp:
+        rend = pt / mp
+    return {
+        "id": c["id"], "fecha": _dia(c["fecha"]).isoformat(), "nombre": nombre_de_codigo(c.get("codigo_lote_pt"), c["hoja"]), "tipo": tipo_de(c), "variante": c.get("variante"),
+        "codigo": c.get("codigo_lote_pt"), "mp_kg": mp, "pt_kg": pt, "rend": rend, "tambores": c.get("tambores"),
+        "n_lotes": c.get("n_lotes") or 0, "horas": _f(c.get("horas_pulpeado")), "volumen_l": _f(c.get("volumen_litros")),
+        "brix_tk": _f(c.get("brix_tk")), "peso_tambor_kg": _f(c.get("peso_tambor_kg")),
+    }
+
+
+def _kpis(filas, paradas=()) -> dict:
+    ids = {f["id"] for f in filas}
+    ps = [p for p in paradas if p["corrida_id"] in ids]
+    con_mp = [f for f in filas if f["mp_kg"] > 0]
+    mp = sum(f["mp_kg"] for f in filas)
+    con_rend = [f for f in filas if f["rend"] is not None and f["mp_kg"] > 0]
+    mp_rend = sum(f["mp_kg"] for f in con_rend)
+    return {
+        "mp_kg": round(mp, 3),
+        "corridas": len(filas),
+        "promedio_kg": round(mp / len(con_mp), 3) if con_mp else 0.0,
+        "pt_kg": round(sum(f["pt_kg"] or 0 for f in filas), 3),
+        "con_pt": sum(1 for f in filas if f["pt_kg"]),
+        "tambores": sum(f["tambores"] or 0 for f in filas),
+        "rend": round(sum(f["rend"] * f["mp_kg"] for f in con_rend) / mp_rend, 4) if mp_rend else None,
+        # una parada que afectó a dos corridas en paralelo se cuenta una sola vez en el tiempo parado (y aparte, la suma por corrida)
+        "min_parado": round(minutos_de_planta((p.get("hora_inicio"), p.get("hora_fin")) for p in ps), 1),
+        "min_parado_suma": round(sum(_min_parada(p) for p in ps), 1),
+        "n_paradas": len(ps),
+    }
+
+
+def _por_tipo(filas) -> list:
+    acc = {}
+    for f in filas:
+        d = acc.setdefault(f["tipo"], {"corridas": 0, "mp_kg": 0.0, "con_mp": 0, "rend_mp": 0.0, "rend_pond": 0.0, "n_rend": 0, "pt_kg": 0.0, "tambores": 0})
+        d["corridas"] += 1
+        d["mp_kg"] += f["mp_kg"]
+        d["tambores"] += f["tambores"] or 0
+        if f["mp_kg"] > 0:
+            d["con_mp"] += 1
+        if f["pt_kg"]:
+            d["pt_kg"] += f["pt_kg"]
+        if f["rend"] is not None and f["mp_kg"] > 0:
+            d["rend_mp"] += f["mp_kg"]
+            d["rend_pond"] += f["rend"] * f["mp_kg"]
+            d["n_rend"] += 1
+    salida = []
+    for t in [t for t in TIPOS if t in acc] + ([OTRO] if OTRO in acc else []):
+        d = acc[t]
+        salida.append({
+            "tipo": t, "corridas": d["corridas"], "mp_kg": round(d["mp_kg"], 3),
+            "promedio_kg": round(d["mp_kg"] / d["con_mp"], 3) if d["con_mp"] else 0.0,
+            "rend": round(d["rend_pond"] / d["rend_mp"], 4) if d["rend_mp"] else None,
+            "n_rend": d["n_rend"], "pt_kg": round(d["pt_kg"], 3), "tambores": d["tambores"],
+        })
+    return salida
+
+
+def ultima_por_tipo(filas, antes_de: date) -> dict:
+    """Para cada tipo, la última corrida (anterior a `antes_de`) con rendimiento y MP: es la referencia del «vs la corrida anterior»."""
+    ultima = {}
+    for f in sorted(filas, key=lambda x: (x["fecha"], x["id"])):
+        if f["fecha"] < antes_de.isoformat() and f["rend"] is not None and f["mp_kg"] > 0:
+            ultima[f["tipo"]] = f
+    return ultima
+
+
+def _top_por(entregas, ids, campo, limite) -> list:
+    """Los que más kg entregaron. Un mismo nombre escrito de varias formas se suma y se muestra con la forma más usada."""
+    acc = defaultdict(float)
+    formas = defaultdict(lambda: defaultdict(float))
+    for r in entregas:
+        if r["corrida_id"] in ids and r.get("kg") is not None:
+            nombre = (r.get(campo) or "").strip() or "Sin especificar"
+            k = clave_nombre(nombre)
+            acc[k] += float(r["kg"])
+            formas[k][nombre] += float(r["kg"])
+    items = sorted(acc.items(), key=lambda kv: kv[1], reverse=True)
+    salida = [{"nombre": max(formas[k].items(), key=lambda kv: kv[1])[0], "kg": round(kg, 3)} for k, kg in items[:limite] if kg > 0]
+    resto = sum(kg for _, kg in items[limite:])
+    if resto > 0:
+        salida.append({"nombre": f"Otras ({len(items) - limite})", "kg": round(resto, 3)})
+    return salida
+
+
+def armar(corridas, entregas, desde: date, hasta: date, tipo, limites: dict, paradas=None) -> dict:
+    """Panel de producción de [desde, hasta] con la comparación contra el período anterior de igual duración.
+
+    `corridas`: TODAS las corridas (la campaña es corta; así salen también las anteriores para comparar el rendimiento).
+    `entregas`: filas {corrida_id, proveedor, procedencia, kg} (kg con descuento) de todos los lotes.
+    `paradas`: filas {corrida_id, hora_inicio, hora_fin, area_proceso, tipo_parada} de las paradas de esas corridas."""
+    paradas = paradas or []
+    ant_desde, ant_hasta = ventana_anterior(desde, hasta)
+    hay_anterior = limites.get("primera") is not None and ant_hasta >= _dia(limites["primera"])
+
+    filas = [fila_de(c) for c in corridas]
+    actual = [f for f in filas if desde.isoformat() <= f["fecha"] <= hasta.isoformat()]
+    previo = [f for f in filas if ant_desde.isoformat() <= f["fecha"] <= ant_hasta.isoformat()]
+
+    def filtrar(lista):
+        return [f for f in lista if tipo is None or f["tipo"] == tipo]
+
+    sel, sel_prev = filtrar(actual), filtrar(previo)
+    ids_sel = {f["id"] for f in sel}
+    paradas_sel = [p for p in paradas if p["corrida_id"] in ids_sel]
+    gran = granularidad(desde, hasta)
+    min_por_corrida = {}
+    for p in paradas:
+        min_por_corrida[p["corrida_id"]] = min_por_corrida.get(p["corrida_id"], 0.0) + _min_parada(p)
+    for f in actual:
+        f["min_parado"] = round(min_por_corrida.get(f["id"], 0.0), 1)
+
+    por_tipo = _por_tipo(actual)
+    ultimas = ultima_por_tipo(filas, desde)
+    for t in por_tipo:
+        u = ultimas.get(t["tipo"])
+        t["rend_anterior"] = u["rend"] if u else None
+        t["corrida_anterior"] = {"nombre": u["nombre"], "fecha": u["fecha"]} if u else None
+
+    return {
+        "periodo": {"desde": desde.isoformat(), "hasta": hasta.isoformat(), "dias": (hasta - desde).days + 1, "gran": gran},
+        "anterior": {"desde": ant_desde.isoformat(), "hasta": ant_hasta.isoformat()} if hay_anterior else None,
+        "limites": limites,
+        "tipo": tipo,
+        "total_periodo": {"mp_kg": round(sum(f["mp_kg"] for f in actual), 3), "corridas": len(actual)},   # todos los tipos, sin redondear antes de sumar
+        "kpis": _kpis(sel, paradas),
+        "kpis_anterior": _kpis(sel_prev, paradas) if hay_anterior else None,
+        "por_tipo": por_tipo,
+        "serie": _serie(sel, desde, hasta, gran),
+        "corridas": sorted(sel, key=lambda f: (f["fecha"], f["id"]), reverse=True),
+        "proveedores": _top_por(entregas, ids_sel, "proveedor", 10),
+        "procedencias": _top_por(entregas, ids_sel, "procedencia", 8),
+        "paradas": {
+            "total_min": _kpis(sel, paradas)["min_parado"],
+            "n": len(paradas_sel),
+            "por_area": _top(paradas_sel, "area_proceso"),
+            "por_tipo": _top(paradas_sel, "tipo_parada"),
+        },
+    }

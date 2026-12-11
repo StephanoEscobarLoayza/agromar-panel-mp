@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trazabilidad de maracuyá · Agromar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="style.css?v=20261224">
+<link rel="stylesheet" href="maracuya.css?v=20261223">
+</head>
+<body class="camp-my" data-campana="maracuya">
+
+<div class="hero">
+  <div class="wrap hero-inner">
+    <div class="mark-row">
+      <div>
+        <div class="mark"><span class="agro">agro</span><span class="dot"></span><span class="mar">mar</span></div>
+        <div class="mark-sub">Industrial</div>
+      </div>
+      <nav class="tabs">
+        <button type="button" class="nav-dropdown-btn active" data-menu="menuRegistro">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2.3" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="2.3" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/></svg>
+          Registro
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuCalidad">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M7 2.5h4M7.5 2.5v4.2L4 13.5a1.3 1.3 0 0 0 1.15 1.9h7.7A1.3 1.3 0 0 0 14 13.5l-3.5-6.8V2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Calidad
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuParadas">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Paradas
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </nav>
+    </div>
+    <p class="hero-eyebrow">Panel de cuadre — campaña maracuyá</p>
+    <h1 class="hero-title">Trazabilidad de lote</h1>
+    <p class="hero-sub">Un lote, de dónde vino y en qué terminó — a qué corridas alimentó y qué salió de cada una.</p>
+  </div>
+  <div class="wave">
+    <svg viewBox="0 0 1080 90" preserveAspectRatio="none"><path d="M0,40 C 220,90 420,0 620,30 C 820,60 960,10 1080,35 L1080,90 L0,90 Z" fill="var(--bg)"/></svg>
+  </div>
+</div>
+
+<div class="wrap" style="margin-top:-36px;position:relative;z-index:2">
+
+  <section>
+    <div class="panel">
+      <div class="form-body">
+        <div class="field">
+          <label for="numLote">Número de lote</label>
+          <input type="text" id="numLote" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Ej. 9515">
+          <div class="hint-line" style="margin-top:6px">También puede escribir el código de un lote de producto terminado (MY-260515-JCC) o de un tambor para ver de qué fruta salió.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="resultado" style="margin-top:22px"></section>
+
+  <div class="foot">
+    <div class="foot-rule"></div>
+    <div class="foot-line">Del campo a planta, cuadrado al kilo.</div>
+    <div class="foot-year">Campaña Maracuyá · 2026</div>
+  </div>
+</div>
+
+<div class="nav-dropdown-menu" id="menuRegistro" hidden>
+  <a href="tablero.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2" y="3" width="14" height="9.5" rx="1.3" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 15.5h5M9 12.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Tablero</a>
+  <a href="maracuya.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M3.5 14V9.5M9 14V4M14.5 14V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Dashboards</a>
+  <a href="maracuya-corridas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2 10h2.8l1.8-5.5L9.4 13l1.6-6.5H16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Corridas</a>
+  <a href="maracuya-registrar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 3v12M3 9h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Registrar lotes</a>
+  <a href="maracuya-lotes.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2.5 6.2 9 3l6.5 3.2v6.6L9 16l-6.5-3.2V6.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.5 6.2 9 9.4l6.5-3.2M9 9.4V16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Lotes</a>
+  <a href="maracuya-trazabilidad.html" class="active"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="7.8" cy="7.8" r="4.8" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 11.5L15.5 15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Trazabilidad de lote</a>
+  <a href="maracuya-sincronizar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M14.5 5.2A6 6 0 0 0 4 8.3M3.5 12.8A6 6 0 0 0 14 9.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14.5 2.2v3.3h-3.3M3.5 15.8v-3.3h3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Sincronizar</a>
+</div>
+<div class="nav-dropdown-menu" id="menuCalidad" hidden>
+  <a href="maracuya-mediciones.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 2.5v4M6 3.2l1 3.6M12 3.2l-1 3.6M6 6.5h6l1.3 8a1.5 1.5 0 0 1-1.5 1.8H6.2A1.5 1.5 0 0 1 4.7 14.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Medición de tanques</a>
+</div>
+<div class="nav-dropdown-menu" id="menuParadas" hidden>
+  <a href="maracuya-paradas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Registrar paradas</a>
+</div>
+
+<script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
+<script>
+(function () {
+Campanas.rotular("maracuya", "Maracuyá");
+const entrada = document.getElementById("numLote");
+const resultado = document.getElementById("resultado");
+const NOMBRE = { JCC: "Concentrado de maracuyá", JSC: "Jugo simple congelado", JSA: "Jugo aséptico" };
+const NOMBRE_TIPO = { JCC: "Concentrado", JSC: "Jugo simple congelado", JSA: "Jugo aséptico" };
+const nf = (n, dec = 0) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("es-PE", { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+const pct = (r) => (r === null || r === undefined ? "—" : (Number(r) * 100).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " %");
+const fecha = (iso) => { if (!iso) return "—"; const [a, m, d] = String(iso).slice(0, 10).split("-").map(Number); return `${String(d).padStart(2, "0")} ${MESES_CORTOS[m - 1]} ${a}`; };
+const tag = (txt) => ` <span class="tag" style="background:var(--warn-bg);color:var(--warn)">${txt}</span>`;
+const verPt = (codigo) => `maracuya-trazabilidad.html?q=${encodeURIComponent(codigo)}`;
+const verLote = (n) => `maracuya-trazabilidad.html?lote=${n}`;
+
+// ---------- un lote de fruta -> las corridas donde participó
+function panelLote(d) {
+  const proveedores = d.proveedores.length ? d.proveedores.map(escapeHtml).join(" · ") : "—";
+  const lugar = [...new Set([d.procedencia, d.distrito].filter(Boolean))].join(" · ") || "—";
+  return `
+    <div class="panel">
+      <div class="panel-head"><h3>Lote #${d.numero}${d.corridas.length > 1 ? tag(`en ${d.corridas.length} corridas`) : ""}</h3></div>
+      <div class="form-body">
+        <div class="lookup">
+          <div class="lookup-row"><span>Proveedor</span><span>${proveedores}</span></div>
+          <div class="lookup-row"><span>Procedencia</span><span>${escapeHtml(lugar)}</span></div>
+          <div class="lookup-row"><span>Fecha de ingreso</span><span>${fecha(d.fecha_ingreso)}</span></div>
+          <div class="lookup-row"><span>Peso neto</span><span>${fmtKg(d.kg_neto)} kg</span></div>
+          <div class="lookup-row saldo"><span>Fruta que entró a corridas</span><span class="num">${fmtKg(d.kg_usados)} kg</span></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function filaProducto(nombre, detalle, kg, etiqueta) {
+  return `
+    <div class="prod-fila">
+      <div><b>${escapeHtml(nombre)}</b>${etiqueta ? tag(etiqueta) : ""}<span class="prod-detalle">${detalle}</span></div>
+      <div class="prod-pt num">${kg === null || kg === undefined ? "—" : fmtKg(kg) + " kg"}</div>
+    </div>`;
+}
+
+function panelCorrida(x) {
+  const c = x.corrida, l = x.lote;
+  const aporte = c.mp_kg && l.lote_con_dscto ? ` · ${nf((l.lote_con_dscto / c.mp_kg) * 100, 1)} % de la materia prima de la corrida` : "";
+  const salidas = [];
+  if (c.pt_kg) {
+    const tam = c.tambores ? `${fmtInt(c.tambores)} tambores · ` : "";
+    salidas.push(filaProducto(NOMBRE[c.tipo_proceso] || c.tipo_proceso, `${tam}lote <a class="lote-link" href="${verPt(c.codigo_lote_pt)}">${escapeHtml(c.codigo_lote_pt)}</a> · rendimiento ${pct(c.rendimiento)}`, c.pt_kg));
+  }
+  if (c.semilla_kg) salidas.push(filaProducto("Semilla", "", c.semilla_kg, "subproducto"));
+  if (c.cascara_kg) salidas.push(filaProducto("Cáscara", "", c.cascara_kg, "subproducto"));
+  const productos = salidas.length
+    ? `<div class="prod-grupo-titulo" style="margin-top:14px">Productos de salida</div><div class="prod-lista">${salidas.join("")}</div>`
+    : '<div class="empty" style="padding:10px 0">Todavía sin producto terminado registrado en esta corrida.</div>';
+  return `
+    <div class="corrida">
+      <div class="corrida-top">
+        <div>
+          <div class="corrida-name" title="Hoja de origen: ${escapeHtml(c.hoja)}">${escapeHtml(c.nombre || c.hoja)}</div>
+          <div class="corrida-range">${fecha(c.fecha)} · ${escapeHtml(c.tipo_proceso)}${c.variante ? " " + escapeHtml(c.variante) : ""} · <a class="lote-link" href="${verPt(c.codigo_lote_pt)}">ver todos los lotes de esta corrida</a></div>
+        </div>
+      </div>
+      <div class="running-total">Este lote le dio <span class="num">${fmtKg(l.lote_con_dscto)} kg</span>${l.lote_neto && l.kg_dscto ? ` <small style="color:var(--text-muted)">(${fmtKg(l.lote_neto)} kg netos − ${fmtKg(l.kg_dscto)} kg de descuento)</small>` : ""}${aporte}</div>
+      ${productos}
+    </div>`;
+}
+
+function vistaFruta(d) {
+  return panelLote(d) +
+    `<div class="section-head" style="margin-top:22px"><h2>Corridas donde participó (${d.corridas.length})</h2></div>` + d.corridas.map(panelCorrida).join("");
+}
+
+// ---------- un lote de producto terminado (o un tambor) -> la fruta que lo originó
+function vistaProducto(d) {
+  const c = d.corrida, r = d.resumen_lotes;
+  const tambor = d.tambor ? `<div class="lookup-row"><span>Tambor</span><span>n.º ${d.tambor.numero} de ${fmtInt(c.tambores)}</span></div>` : "";
+  const panel = `
+    <div class="panel">
+      <div class="panel-head"><h3>${d.tambor ? "Tambor" : "Lote de producto terminado"} ${escapeHtml(d.tambor ? d.tambor.codigo : c.codigo_lote_pt)}</h3></div>
+      <div class="form-body">
+        <div class="lookup">
+          ${tambor}
+          <div class="lookup-row"><span>Corrida</span><span title="Hoja de origen: ${escapeHtml(c.hoja)}">${escapeHtml(c.nombre || c.hoja)}</span></div>
+          <div class="lookup-row"><span>Fecha</span><span>${fecha(c.fecha)}</span></div>
+          <div class="lookup-row"><span>Proceso</span><span>${escapeHtml(c.tipo_proceso)} · ${escapeHtml(NOMBRE_TIPO[c.tipo_proceso] || "")}${c.variante ? " · " + escapeHtml(c.variante) : ""}</span></div>
+          <div class="lookup-row"><span>Materia prima</span><span>${fmtKg(c.mp_kg)} kg</span></div>
+          <div class="lookup-row"><span>Producto terminado</span><span>${c.pt_kg ? fmtKg(c.pt_kg) + " kg" : "—"}${c.tambores ? ` · ${fmtInt(c.tambores)} tambores` : ""}</span></div>
+          <div class="lookup-row saldo"><span>Rendimiento</span><span class="num">${pct(c.rendimiento)}</span></div>
+        </div>
+      </div>
+    </div>`;
+  const filas = d.lotes.map((l) => {
+    const aporte = c.mp_kg && l.peso_con_dscto_kg ? nf((l.peso_con_dscto_kg / c.mp_kg) * 100, 1) + " %" : "—";
+    const otras = (l.tambien_en || []).length ? ` <span class="pill warn" title="También figura en: ${escapeHtml(l.tambien_en.map((t) => t.nombre || t.hoja).join(", "))}">+${l.tambien_en.length}</span>` : "";
+    return `
+      <tr>
+        <td data-label="Lote" class="strong"><a class="lote-link num" href="${verLote(l.lote_numero)}">${l.lote_numero}</a>${otras}</td>
+        <td data-label="Proveedor">${escapeHtml(l.proveedor || "—")}</td>
+        <td data-label="Procedencia">${escapeHtml([...new Set([l.procedencia, l.distrito].filter(Boolean))].join(" · ") || "—")}</td>
+        <td data-label="Ingreso" style="white-space:nowrap">${fecha(l.fecha_ingreso)}</td>
+        <td data-label="Peso neto (kg)" class="right num">${fmtKg(l.peso_neto_kg)}</td>
+        <td data-label="Con descuento (kg)" class="right num">${fmtKg(l.peso_con_dscto_kg)}</td>
+        <td data-label="Brix" class="right num">${l.brix_recepcion === null ? "—" : nf(l.brix_recepcion, 2)}</td>
+        <td data-label="Aporte" class="right num">${aporte}</td>
+      </tr>`;
+  }).join("");
+  const tabla = `
+    <div class="panel"><div class="table-wrap"><table class="tabla-compacta tabla-tarjetas">
+      <thead><tr><th>Lote</th><th>Proveedor</th><th>Procedencia</th><th>Ingreso</th><th class="right">Peso neto (kg)</th><th class="right">Con descuento (kg)</th><th class="right">Brix</th><th class="right">Aporte</th></tr></thead>
+      <tbody>${filas}</tbody>
+      <tfoot><tr><td class="strong" colspan="4">${r.n_lotes} ${r.n_lotes === 1 ? "lote" : "lotes"} · ${r.n_proveedores} ${r.n_proveedores === 1 ? "proveedor" : "proveedores"}</td><td class="right num strong">${fmtKg(r.kg_neto)}</td><td class="right num strong">${fmtKg(r.kg_con_descuento)}</td><td class="right num strong">${r.brix_recepcion === null ? "—" : nf(r.brix_recepcion, 2)}</td><td></td></tr></tfoot>
+    </table></div></div>`;
+  const avisos = d.alertas.length
+    ? `<div class="msg warn" style="margin-top:16px"><strong>Diferencias en la hoja de esta corrida</strong> (se muestran tal como vienen)<ul style="margin:6px 0 0 18px;padding:0">${d.alertas.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : "";
+  return panel + `<div class="section-head" style="margin-top:22px"><h2>Fruta que originó este lote (${d.lotes.length})</h2></div>` + tabla + avisos;
+}
+
+// ---------- búsqueda
+let pedido = 0;
+async function buscar() {
+  const q = entrada.value.trim();
+  const mio = ++pedido;
+  if (!q) { resultado.innerHTML = ""; history.replaceState(null, "", location.pathname); return; }
+  resultado.innerHTML = '<div class="empty">Buscando…</div>';
+  const esNumero = /^\d+$/.test(q);
+  try {
+    const data = esNumero ? await apiGet(`/api/maracuya/fruta/${parseInt(q, 10)}`) : await apiGet(`/api/maracuya/producto/${encodeURIComponent(q.toUpperCase())}`);
+    if (mio !== pedido) return;
+    resultado.innerHTML = esNumero ? vistaFruta(data) : vistaProducto(data);
+    history.replaceState(null, "", esNumero ? `${location.pathname}?lote=${parseInt(q, 10)}` : `${location.pathname}?q=${encodeURIComponent(q.toUpperCase())}`);
+  } catch (e) {
+    if (mio !== pedido) return;
+    resultado.innerHTML = `<div class="panel"><div class="msg bad" style="margin:16px 20px">${escapeHtml(e.message)}</div></div>`;
+  }
+}
+
+let temporizador;
+entrada.addEventListener("input", () => { clearTimeout(temporizador); temporizador = setTimeout(buscar, 350); });
+entrada.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { clearTimeout(temporizador); buscar(); } });
+
+// si llega con ?lote=NNNN (desde Lotes) o ?q=CÓDIGO (desde Corridas o Dashboards), busca directo
+const params = new URLSearchParams(location.search);
+const inicial = params.get("lote") || params.get("q");
+if (inicial) { entrada.value = inicial; buscar(); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corridas de maracuyá · Agromar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="style.css?v=20261224">
+<link rel="stylesheet" href="maracuya.css?v=20261223">
+</head>
+<body class="camp-my" data-campana="maracuya">
+
+<div class="hero">
+  <div class="wrap hero-inner">
+    <div class="mark-row">
+      <div>
+        <div class="mark"><span class="agro">agro</span><span class="dot"></span><span class="mar">mar</span></div>
+        <div class="mark-sub">Industrial</div>
+      </div>
+      <nav class="tabs">
+        <button type="button" class="nav-dropdown-btn active" data-menu="menuRegistro">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2.3" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="2.3" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/></svg>
+          Registro
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuCalidad">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M7 2.5h4M7.5 2.5v4.2L4 13.5a1.3 1.3 0 0 0 1.15 1.9h7.7A1.3 1.3 0 0 0 14 13.5l-3.5-6.8V2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Calidad
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuParadas">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Paradas
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </nav>
+    </div>
+    <p class="hero-eyebrow">Panel de cuadre — campaña maracuyá</p>
+    <h1 class="hero-title">Registro de producción,<br><em>corrida por corrida.</em></h1>
+    <p class="hero-sub">Cada corrida lleva sus lotes de fruta y su producto terminado, y queda lista para la trazabilidad.</p>
+  </div>
+  <div class="wave">
+    <svg viewBox="0 0 1080 90" preserveAspectRatio="none"><path d="M0,40 C 220,90 420,0 620,30 C 820,60 960,10 1080,35 L1080,90 L0,90 Z" fill="var(--bg)"/></svg>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <div class="section-head"><h2>Reporte por período</h2></div>
+    <div class="panel">
+      <div class="form-body">
+        <p class="hint-line">
+          Resumen de toda la producción entre dos fechas — MP procesada, corridas,
+          tipos de proceso, producto terminado y proveedores. Las corridas se agrupan por su fecha.
+        </p>
+        <div class="chips" style="margin-bottom:2px">
+          <button type="button" class="chip-filter" data-preset="semana">Esta semana</button>
+          <button type="button" class="chip-filter" data-preset="mes">Este mes</button>
+          <button type="button" class="chip-filter" data-preset="mespasado">Mes pasado</button>
+          <button type="button" class="chip-filter" data-preset="campana">Toda la campaña</button>
+        </div>
+        <div class="two-col">
+          <div class="field"><label for="repDesde">Desde</label><input type="date" id="repDesde"></div>
+          <div class="field"><label for="repHasta">Hasta</label><input type="date" id="repHasta"></div>
+        </div>
+        <div id="repMsg"></div>
+        <button class="btn" id="btnReportePeriodo">Generar PDF</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Corridas</h2>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn-ordenar" id="btnOrdenar" aria-pressed="false">Ordenar corridas</button>
+        <button class="btn" id="btnMostrarForm" style="width:auto;padding:8px 16px">+ Nueva corrida</button>
+      </div>
+    </div>
+
+    <div class="panel" id="formNuevaCorrida" style="display:none;margin-bottom:16px">
+      <div class="form-body">
+        <div class="two-col">
+          <div class="field">
+            <label for="ncTipo">Tipo de proceso</label>
+            <select id="ncTipo">
+              <option value="JSA">JSA · Jugo aséptico</option>
+              <option value="JCC">JCC · Concentrado</option>
+              <option value="JSC">JSC · Jugo simple congelado</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ncFecha">Fecha de la corrida</label>
+            <input type="date" id="ncFecha">
+          </div>
+        </div>
+        <label class="hint-line" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ncOrg" style="width:auto"> Corrida orgánica / no pasteurizada (NP org)</label>
+        <div class="hint-line" id="ncNombre"></div>
+        <div class="hint-line">Los lotes de fruta se anotan después en «Registrar lotes».</div>
+        <div id="ncMsg"></div>
+        <div class="two-col">
+          <button class="btn" id="btnCrearCorrida">Crear corrida</button>
+          <button class="btn" id="btnCancelarCorrida" style="background:var(--surface-2);color:var(--text)">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="corrida-nota" id="ordenNota"></div>
+    <div id="corridas"><div class="empty">Cargando las corridas de la campaña…</div></div>
+  </section>
+
+  <div class="foot">
+    <div class="foot-rule"></div>
+    <div class="foot-line">Del campo a planta, cuadrado al kilo.</div>
+    <div class="foot-year">Campaña Maracuyá · 2026</div>
+  </div>
+</div>
+
+<div class="nav-dropdown-menu" id="menuRegistro" hidden>
+  <a href="tablero.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2" y="3" width="14" height="9.5" rx="1.3" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 15.5h5M9 12.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Tablero</a>
+  <a href="maracuya.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M3.5 14V9.5M9 14V4M14.5 14V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Dashboards</a>
+  <a href="maracuya-corridas.html" class="active"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2 10h2.8l1.8-5.5L9.4 13l1.6-6.5H16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Corridas</a>
+  <a href="maracuya-registrar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 3v12M3 9h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Registrar lotes</a>
+  <a href="maracuya-lotes.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2.5 6.2 9 3l6.5 3.2v6.6L9 16l-6.5-3.2V6.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.5 6.2 9 9.4l6.5-3.2M9 9.4V16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Lotes</a>
+  <a href="maracuya-trazabilidad.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="7.8" cy="7.8" r="4.8" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 11.5L15.5 15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Trazabilidad de lote</a>
+  <a href="maracuya-sincronizar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M14.5 5.2A6 6 0 0 0 4 8.3M3.5 12.8A6 6 0 0 0 14 9.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14.5 2.2v3.3h-3.3M3.5 15.8v-3.3h3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Sincronizar</a>
+</div>
+<div class="nav-dropdown-menu" id="menuCalidad" hidden>
+  <a href="maracuya-mediciones.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 2.5v4M6 3.2l1 3.6M12 3.2l-1 3.6M6 6.5h6l1.3 8a1.5 1.5 0 0 1-1.5 1.8H6.2A1.5 1.5 0 0 1 4.7 14.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Medición de tanques</a>
+</div>
+<div class="nav-dropdown-menu" id="menuParadas" hidden>
+  <a href="maracuya-paradas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Registrar paradas</a>
+</div>
+
+<script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
+<script>
+(function () {
+"use strict";
+Campanas.rotular("maracuya", "Maracuyá");
+const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"];
+const $ = (id) => document.getElementById(id);
+const CAMP = Campanas.elegida("maracuya");            // la campaña que se está mirando (la elige el Tablero o el selector de arriba)
+const cont = $("corridas");
+let todas = [], datos = null, ordenando = false;
+const f = { todas: false };
+const LIMITE = 20;
+const fechaLarga = (iso) => { const [a, m, d] = String(iso).slice(0, 10).split("-").map(Number); return `${String(d).padStart(2, "0")}-${MESES_CORTOS[m - 1]} ${a}`; };
+const pct = (r) => (r === null || r === undefined ? "—" : (Number(r) * 100).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " %");
+const plural = (n, uno, varios) => `${fmtInt(n)} ${n === 1 ? uno : varios}`;
+function fmtMinutos(min) {
+  const t = Math.round(min || 0), h = Math.floor(t / 60), r = t % 60;
+  return h === 0 ? `${r} min` : r === 0 ? `${h} h` : `${h} h ${r} min`;
+}
+const hayDato = (v) => v !== null && v !== undefined && v !== "";
+const num1 = (v) => Number(v).toLocaleString("es-PE", { maximumFractionDigits: 1 });
+
+// campos del resultado de la corrida: [campo, etiqueta, paso]
+const CAMPOS = [
+  ["mp_kg", "Materia prima (kg)", "any"], ["pt_kg", "Producto terminado (kg)", "any"],
+  ["tambores", "Tambores", "1"], ["peso_tambor_kg", "Peso neto del tambor (kg)", "any"],
+  ["horas_pulpeado", "Horas de pulpeado", "any"], ["volumen_litros", "Volumen (litros)", "any"],
+  ["brix_tk", "Brix promedio del tanque", "any"], ["densidad", "Densidad aparente (kg/L)", "any"],
+  ["semilla_kg", "Semilla (kg)", "any"], ["cascara_kg", "Cáscara (kg)", "any"],
+];
+
+const _TRAZO = 'viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const ICONO_SUBIR = `<svg ${_TRAZO}><path d="M3.5 10.5 8 6l4.5 4.5"/></svg>`;
+const ICONO_BAJAR = `<svg ${_TRAZO}><path d="M3.5 5.5 8 10l4.5-4.5"/></svg>`;
+const ICONO_ASA = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="6" cy="3.5" r="1.3"/><circle cx="10" cy="3.5" r="1.3"/><circle cx="6" cy="8" r="1.3"/><circle cx="10" cy="8" r="1.3"/><circle cx="6" cy="12.5" r="1.3"/><circle cx="10" cy="12.5" r="1.3"/></svg>';
+
+// Semáforo de datos: solo para corridas en curso o de los últimos 30 días (las más viejas vienen de las hojas del Excel).
+function semaforo(c) {
+  if (c.estado !== "abierta" && (Date.now() - new Date(String(c.fecha).slice(0, 10) + "T12:00:00")) / 86400000 > 30) return "";
+  const faltan = [];
+  if (!c.n_lotes) faltan.push("sin lotes de fruta");
+  if (!(Number(c.pt_kg) > 0)) faltan.push("sin producto terminado");
+  if (!(Number(c.horas_pulpeado) > 0)) faltan.push("sin horas de pulpeado");
+  if (!c.n_tanques) faltan.push("sin mediciones de tanque");
+  const ok = faltan.length === 0;
+  const paradas = c.n_paradas > 0 ? `${plural(c.n_paradas, "parada", "paradas")} (${fmtMinutos(Number(c.min_parado))})` : "sin paradas registradas";
+  const avisos = c.avisos.length ? ` title="${escapeHtml(c.avisos.join(" "))}"` : "";
+  return `<div class="completitud ${ok ? "ok" : "falta"}" title="Lotes de fruta, producto terminado, horas de pulpeado y mediciones de tanque"><span class="punto"></span>`
+    + `<span>${ok ? "Datos completos" : "Falta: " + faltan.join(" · ")}</span><span class="completitud-nota">· ${paradas}</span>${c.avisos.length ? `<span class="completitud-nota"${avisos}>· ${plural(c.avisos.length, "aviso de la hoja", "avisos de la hoja")}</span>` : ""}</div>`;
+}
+
+// Productos de salida de una corrida: lo que salió de la maracuyá (pulpa en tambores) y sus subproductos.
+function productosDe(c) {
+  const filas = [];
+  if (Number(c.pt_kg) > 0) {
+    const det = [
+      c.tambores ? `${fmtInt(c.tambores)} tambores${Number(c.peso_tambor_kg) > 0 ? ` × ${fmtKg(c.peso_tambor_kg)} kg` : ""}` : null,
+      Number(c.volumen_litros) > 0 ? `${fmtKg(c.volumen_litros)} L` : null,
+      Number(c.brix_tk) > 0 ? `Brix ${num1(c.brix_tk)}` : null,
+      c.rendimiento !== null && c.rendimiento !== undefined ? `rendimiento ${pct(c.rendimiento)}` : null,
+    ].filter(Boolean).join(" · ");
+    filas.push({ nombre: "Pulpa de maracuyá (producto terminado)", detalle: det, kg: c.pt_kg });
+  }
+  if (Number(c.semilla_kg) > 0) filas.push({ nombre: "Semilla", detalle: "Subproducto", kg: c.semilla_kg });
+  if (Number(c.cascara_kg) > 0) filas.push({ nombre: "Cáscara", detalle: "Subproducto", kg: c.cascara_kg });
+  return filas;
+}
+
+function tarjeta(c) {
+  const abierta = c.estado === "abierta";
+  const mpOk = Number(c.mp_kg) > 0;
+  const detalle = [
+    Number(c.pt_kg) > 0 ? `Producto terminado ${fmtKg(c.pt_kg)} kg` : null,
+    hayDato(c.rendimiento) ? `rendimiento ${pct(c.rendimiento)}` : null,
+    c.tambores ? plural(c.tambores, "tambor", "tambores") : null,
+    c.n_lotes ? plural(c.n_lotes, "lote de fruta", "lotes de fruta") : null,
+    Number(c.horas_pulpeado) > 0 ? `${num1(c.horas_pulpeado)} h de pulpeado` : null,
+  ].filter(Boolean).join(" · ");
+  const acciones = [
+    abierta
+      ? `<button class="btn-link" data-accion="finalizar" data-id="${c.id}">Finalizar corrida</button>`
+      : `<button class="btn-link" data-accion="reabrir" data-id="${c.id}" title="Útil si faltó anotar algún lote o dato antes de cerrarla">Reabrir corrida</button>`,
+    `<button class="btn-link" data-accion="editar" data-id="${c.id}">Editar</button>`,
+    `<button class="btn-link" data-accion="productos" data-id="${c.id}">Productos de salida</button>`,
+    `<a class="btn-link" href="maracuya-registrar.html?corrida=${c.id}" style="text-decoration:none">Lotes de fruta</a>`,
+    `<a class="btn-link" href="/api/maracuya/corridas/${c.id}/reporte.pdf" target="_blank" rel="noopener" style="text-decoration:none"
+       onclick="this.href='/api/maracuya/corridas/${c.id}/reporte.pdf?t='+Date.now()">Reporte PDF</a>`,
+    `<a class="btn-link" href="/api/maracuya/corridas/${c.id}/trazabilidad.xlsx" style="text-decoration:none"
+       onclick="this.href='/api/maracuya/corridas/${c.id}/trazabilidad.xlsx?t='+Date.now()">Trazabilidad (Excel)</a>`,
+  ];
+  if (!c.n_lotes) acciones.push(`<button class="btn-link btn-link-bad" data-accion="eliminar" data-id="${c.id}">Eliminar</button>`);
+
+  const campos = CAMPOS.map(([k, etq, paso]) => `<div class="field"><label>${etq}</label><input type="number" min="0" step="${paso}" inputmode="decimal" data-campo="${k}" value="${hayDato(c[k]) ? escapeHtml(String(c[k])) : ""}"></div>`);
+  const filas = [];
+  for (let i = 0; i < campos.length; i += 2) filas.push(`<div class="two-col"${i ? ' style="margin-top:10px"' : ""}>${campos[i]}${campos[i + 1] || ""}</div>`);
+
+  const prods = productosDe(c);
+  const listaProductos = prods.length
+    ? prods.map((p) => `
+        <div class="prod-fila">
+          <div><b>${escapeHtml(p.nombre)}</b><span class="prod-detalle">${escapeHtml(p.detalle || "—")}</span></div>
+          <div class="prod-pt num">${fmtKg(p.kg)} kg
+            <button class="btn-link" data-accion="editar-producto" data-id="${c.id}" title="Editar estos datos">✎</button>
+          </div>
+        </div>`).join("")
+    : '<div class="empty">Esta corrida todavía no tiene producto terminado ni subproductos registrados.</div>';
+
+  return `
+    <div class="corrida${abierta ? " live" : ""}" data-id="${c.id}">
+      <div class="corrida-top">
+        <div>
+          <div class="corrida-name" title="Hoja de origen: ${escapeHtml(c.hoja)}">${abierta ? '<span class="live-dot" title="En curso"></span>' : ""}${escapeHtml(c.nombre)}${c.variante ? ` <span class="tag">${escapeHtml(c.variante)}</span>` : ""}</div>
+          <div class="corrida-range">${abierta ? "En curso desde " : ""}${fechaLarga(c.fecha)}</div>
+        </div>
+        <div class="corrida-mover">
+          <button type="button" data-accion="subir" data-id="${c.id}" title="Subir esta corrida" aria-label="Subir esta corrida">${ICONO_SUBIR}</button>
+          <button type="button" data-accion="bajar" data-id="${c.id}" title="Bajar esta corrida" aria-label="Bajar esta corrida">${ICONO_BAJAR}</button>
+          <span class="mover-asa" draggable="true" data-id="${c.id}" title="Arrastre para mover esta corrida" aria-hidden="true">${ICONO_ASA}</span>
+        </div>
+      </div>
+      <div class="running-total">${mpOk ? `<span class="num">${fmtKg(c.mp_kg)}</span> kg procesados` : "Todavía sin materia prima registrada"}</div>
+      ${detalle ? `<div class="corrida-range">${detalle}</div>` : ""}
+      ${semaforo(c)}
+      <div class="corrida-acciones">${acciones.join("")}</div>
+      <div class="editar-panel" id="res-panel-${c.id}" style="display:none">
+        <div class="hint-line" style="margin-bottom:10px">Resultado de la corrida. La materia prima se completa sola con la suma de los lotes; el rendimiento sale de dividir el producto terminado entre la materia prima.</div>
+        ${filas.join("")}
+        <div id="res-msg-${c.id}"></div>
+        <div class="two-col" style="margin-top:8px">
+          <button class="btn-link strong" data-accion="guardar-resultado" data-id="${c.id}">Guardar cambios</button>
+          <button class="btn-link" data-accion="cancelar-resultado" data-id="${c.id}">Cancelar</button>
+        </div>
+      </div>
+      <div class="productos-panel" id="prod-panel-${c.id}" style="display:none">
+        <div class="prod-lista">${listaProductos}</div>
+        ${prods.length ? "" : `<button class="btn-link" data-accion="editar-producto" data-id="${c.id}" style="margin-top:10px">+ Registrar resultado</button>`}
+      </div>
+    </div>`;
+}
+
+// Orden de las tarjetas: las que el usuario ya colocó van en su lugar (campo `posicion`); las nuevas, que aún no tienen
+// lugar, van arriba por fecha. `todas` ya viene por fecha (la más reciente primero).
+function ordenManual(lista) {
+  const sinLugar = lista.filter((c) => !hayDato(c.posicion));
+  const conLugar = lista.filter((c) => hayDato(c.posicion)).sort((a, b) => a.posicion - b.posicion);
+  return [...sinLugar, ...conLugar];
+}
+const tarjetasCorridas = () => [...cont.querySelectorAll(":scope > .corrida[data-id]")];
+function actualizarFlechas() {
+  const t = tarjetasCorridas();
+  t.forEach((el, i) => {
+    el.querySelector('[data-accion="subir"]').disabled = i === 0;
+    el.querySelector('[data-accion="bajar"]').disabled = i === t.length - 1;
+  });
+}
+
+function pintarLista() {
+  if (!todas.length) { cont.innerHTML = `<div class="empty">Todavía no hay corridas en esta campaña${CAMP && Campanas.estado(CAMP) === "en_curso" ? ". Cree la primera con «+ Nueva corrida»" : ""}.</div>`; return; }
+  const vis = todas;
+  const ordenadas = ordenManual(vis);
+  const mostradas = ordenando || f.todas ? ordenadas : ordenadas.slice(0, LIMITE);
+  cont.innerHTML = mostradas.map(tarjeta).join("") +
+    (!ordenando && vis.length > LIMITE ? `<div style="text-align:center;margin-top:12px"><button type="button" class="btn-link strong" data-accion="ver-mas">${f.todas ? "Mostrar menos" : `Mostrar las ${fmtInt(vis.length)} corridas`}</button></div>` : "");
+  actualizarFlechas();
+}
+
+function pintarKpis() {
+  const activas = todas.filter((c) => c.estado === "abierta");
+  const ultima = todas[0];
+  const mp = todas.reduce((s, c) => s + (c.mp_kg || 0), 0);
+  $("kpis").innerHTML = `
+    <div class="kpi"><div class="kpi-label">Corridas activas</div><div class="kpi-value num">${fmtInt(activas.length)}</div><div class="kpi-note">${activas.length ? activas.map((c) => escapeHtml(c.nombre)).join(" · ") : "Ninguna abierta ahora"}</div></div>
+    <div class="kpi"><div class="kpi-label">Kg de la última corrida</div><div class="kpi-value num citrus">${ultima ? fmtKg(ultima.mp_kg) : "—"}</div><div class="kpi-note">${ultima ? escapeHtml(ultima.nombre) : ""}</div></div>
+    <div class="kpi"><div class="kpi-label">Lotes de fruta</div><div class="kpi-value num">${fmtInt(datos.resumen.lotes)}</div><div class="kpi-note">Distintos, en todas las corridas</div></div>
+    <div class="kpi"><div class="kpi-label">MP procesada</div><div class="kpi-value num">${fmtKg(mp)}</div><div class="kpi-note">Kg, ${fmtInt(todas.length)} corridas</div></div>`;
+  if (typeof ajustarKpiValues === "function") ajustarKpiValues($("kpis"));
+}
+
+async function cargar() {
+  try {
+    datos = await apiGet("/api/maracuya/corridas?" + Campanas.consulta("maracuya"));
+    todas = [...datos.corridas].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id);
+    pintarKpis(); pintarLista();
+    if (presetActivo === "campana") aplicarPreset("campana");        // las demás opciones dependen de la fecha de hoy, no de los datos
+  } catch (e) {
+    cont.innerHTML = `<div class="msg bad">${escapeHtml(e.message)}</div><button type="button" class="btn-link strong" id="reintentar">Reintentar</button>`;
+    $("reintentar").addEventListener("click", cargar);
+  }
+}
+
+// ---------- modo «Ordenar corridas»: flechas y asa para arrastrar; el orden se guarda solo
+const AYUDA_ORDEN = "Mueva cada corrida con las flechas o arrástrela desde el asa. El orden se guarda automáticamente.";
+$("btnOrdenar").addEventListener("click", (ev) => {
+  const b = ev.currentTarget;
+  ordenando = cont.classList.toggle("ordenando");
+  b.textContent = ordenando ? "Terminar de ordenar" : "Ordenar corridas";
+  b.classList.toggle("activo", ordenando);
+  b.setAttribute("aria-pressed", String(ordenando));
+  $("ordenNota").textContent = ordenando ? AYUDA_ORDEN : "";
+  pintarLista();
+});
+let guardandoOrden = Promise.resolve();
+let _vuelta = null;
+function guardarOrden() {
+  const ids = tarjetasCorridas().map((t) => Number(t.dataset.id));
+  const nota = $("ordenNota");
+  guardandoOrden = guardandoOrden.then(() => apiPost("/api/maracuya/corridas/orden", { ids })).then(
+    () => {
+      ids.forEach((id, i) => { const c = todas.find((x) => x.id === id); if (c) c.posicion = i + 1; });
+      nota.textContent = "Orden guardado.";
+      clearTimeout(_vuelta);
+      _vuelta = setTimeout(() => { nota.textContent = ordenando ? AYUDA_ORDEN : ""; }, 2500);
+    },
+    (e) => { clearTimeout(_vuelta); nota.textContent = "No se pudo guardar el orden: " + e.message; }
+  );
+}
+// pone `el` antes o después de `destino` y guarda el nuevo orden
+function colocarTarjeta(el, destino, antes) {
+  if (!el || !destino || el === destino) return;
+  destino.parentNode.insertBefore(el, antes ? destino : destino.nextSibling);
+  actualizarFlechas();
+  guardarOrden();
+}
+// arrastrar desde el asa (solo con mouse; en pantallas táctiles el asa no se muestra y se usan las flechas)
+(function () {
+  let arrastrada = null;
+  const limpiar = () => cont.querySelectorAll(".destino-antes,.destino-despues,.arrastrando").forEach((e) => e.classList.remove("destino-antes", "destino-despues", "arrastrando"));
+  cont.addEventListener("dragstart", (ev) => {
+    const asa = ev.target.closest && ev.target.closest(".mover-asa");
+    if (!asa) return;
+    arrastrada = asa.closest(".corrida");
+    ev.dataTransfer.effectAllowed = "move";
+    ev.dataTransfer.setData("text/plain", arrastrada.dataset.id);
+    ev.dataTransfer.setDragImage(arrastrada, 24, 24);
+    setTimeout(() => arrastrada && arrastrada.classList.add("arrastrando"), 0);
+  });
+  cont.addEventListener("dragover", (ev) => {
+    if (!arrastrada) return;
+    const t = ev.target.closest(".corrida");
+    if (!t || t === arrastrada) return;
+    ev.preventDefault();
+    const r = t.getBoundingClientRect();
+    cont.querySelectorAll(".destino-antes,.destino-despues").forEach((e) => e.classList.remove("destino-antes", "destino-despues"));
+    t.classList.add(ev.clientY < r.top + r.height / 2 ? "destino-antes" : "destino-despues");
+  });
+  cont.addEventListener("drop", (ev) => {
+    if (!arrastrada) return;
+    ev.preventDefault();
+    const t = ev.target.closest(".corrida");
+    if (t && t !== arrastrada) { const r = t.getBoundingClientRect(); colocarTarjeta(arrastrada, t, ev.clientY < r.top + r.height / 2); }
+    limpiar(); arrastrada = null;
+  });
+  cont.addEventListener("dragend", () => { limpiar(); arrastrada = null; });
+})();
+
+// ---------- acciones de cada tarjeta
+const alternar = (el) => { el.style.display = el.style.display === "none" ? "block" : "none"; };
+cont.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-accion]");
+  if (!b || b.disabled) return;
+  const id = Number(b.dataset.id), accion = b.dataset.accion;
+  if (accion === "ver-mas") { f.todas = !f.todas; pintarLista(); return; }
+  if (accion === "subir" || accion === "bajar") {
+    const el = b.closest(".corrida");
+    if (accion === "subir") colocarTarjeta(el, el.previousElementSibling, true);
+    else colocarTarjeta(el, el.nextElementSibling, false);
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+  const c = todas.find((x) => x.id === id);
+  const panel = $(`res-panel-${id}`), panelProd = $(`prod-panel-${id}`), msg = $(`res-msg-${id}`);
+  if (accion === "editar") { panelProd.style.display = "none"; alternar(panel); }
+  else if (accion === "productos") { panel.style.display = "none"; alternar(panelProd); }
+  else if (accion === "editar-producto") { panelProd.style.display = "none"; panel.style.display = "block"; panel.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  else if (accion === "cancelar-resultado") panel.style.display = "none";
+  else if (accion === "guardar-resultado") {
+    const cuerpo = {};
+    panel.querySelectorAll("input[data-campo]").forEach((i) => { const v = i.value.trim().replace(",", "."); cuerpo[i.dataset.campo] = v === "" ? null : Number(v); });
+    if (Object.values(cuerpo).some((x) => Number.isNaN(x))) { msg.innerHTML = '<div class="msg bad">Hay un valor que no es un número.</div>'; return; }
+    if (cuerpo.tambores !== null && !Number.isInteger(cuerpo.tambores)) { msg.innerHTML = '<div class="msg bad">Los tambores deben ser un número entero.</div>'; return; }
+    b.disabled = true;
+    try { await apiPost(`/api/maracuya/corridas/${id}`, cuerpo); avisar("Resultado guardado.", "ok"); await cargar(); }
+    catch (e) { msg.innerHTML = `<div class="msg bad">${escapeHtml(e.message)}</div>`; b.disabled = false; }
+  } else if (accion === "finalizar" && c) {
+    const faltan = [];
+    if (!c.n_lotes) faltan.push("no tiene lotes de fruta");
+    if (!(Number(c.pt_kg) > 0)) faltan.push("no tiene producto terminado");
+    if (!(Number(c.horas_pulpeado) > 0)) faltan.push("no tiene horas de pulpeado");
+    const texto = faltan.length ? `La corrida ${c.nombre} ${faltan.join(", ")}. ¿Finalizarla de todos modos?` : `¿Finalizar la corrida ${c.nombre}?`;
+    if (!(await confirmar(texto))) return;
+    try { await apiPost(`/api/maracuya/corridas/${id}/finalizar`, {}); avisar(`Corrida ${c.nombre} finalizada.`, "ok"); await cargar(); }
+    catch (e) { avisar(e.message); }
+  } else if (accion === "reabrir" && c) {
+    try { await apiPost(`/api/maracuya/corridas/${id}/reabrir`, {}); avisar(`Corrida ${c.nombre} reabierta.`, "ok"); await cargar(); }
+    catch (e) { avisar(e.message); }
+  } else if (accion === "eliminar" && c) {
+    if (!(await confirmar(`¿Eliminar la corrida ${c.nombre}? No se puede deshacer.`))) return;
+    try { await apiDelete(`/api/maracuya/corridas/${id}`); avisar(`Corrida ${c.nombre} eliminada.`, "ok"); await cargar(); }
+    catch (e) { avisar(e.message); }
+  }
+});
+
+// ---------- formulario «nueva corrida»
+const form = $("formNuevaCorrida"), ncFecha = $("ncFecha"), ncTipo = $("ncTipo"), ncNombre = $("ncNombre"), ncMsg = $("ncMsg"), ncOrg = $("ncOrg");
+// el mismo nombre y código que va a darle el servidor: día-mes y tipo; si ese día ya hubo otra del mismo tipo, «(2)», «(3)»…
+function nombreNuevo() {
+  if (!ncFecha.value) return null;
+  const [a, m, d] = ncFecha.value.split("-").map(Number);
+  const base = `MY-${String(a).slice(2)}${String(m).padStart(2, "0")}${String(d).padStart(2, "0")}-${ncTipo.value}`;
+  const usados = new Set(todas.map((c) => c.codigo_lote_pt));
+  let k = 1;
+  while (usados.has(k === 1 ? base : `${base}-${k}`)) k++;
+  return { codigo: k === 1 ? base : `${base}-${k}`, nombre: `${String(d).padStart(2, "0")}-${MESES[m - 1]}-${ncTipo.value}${k > 1 ? ` (${k})` : ""}` };
+}
+function sugerir() {
+  const n = nombreNuevo();
+  ncNombre.innerHTML = n ? `Se llamará <b>${escapeHtml(n.nombre)}</b>${ncOrg.checked ? " (orgánica NP)" : ""}.` : "";
+}
+$("btnMostrarForm").addEventListener("click", () => {
+  const mostrar = form.style.display === "none";
+  if (mostrar && CAMP && Campanas.estado(CAMP) === "proxima") { avisar(`Esta campaña empieza el ${Campanas.fechaCorta(CAMP.inicio)}: hasta entonces no se pueden registrar corridas.`); return; }
+  form.style.display = mostrar ? "block" : "none";
+  if (mostrar) {
+    const hoy = ahoraLocal().slice(0, 10);
+    if (CAMP) {                                         // la corrida tiene que caer dentro de las fechas de la campaña
+      ncFecha.min = CAMP.inicio;
+      ncFecha.max = CAMP.fin && CAMP.fin < hoy ? CAMP.fin : hoy;
+    }
+    ncFecha.value = ncFecha.max && ncFecha.max < hoy ? ncFecha.max : hoy;
+    ncMsg.innerHTML = ""; sugerir();
+  }
+});
+$("btnCancelarCorrida").addEventListener("click", () => { form.style.display = "none"; });
+[ncFecha, ncTipo, ncOrg].forEach((e) => e.addEventListener("change", sugerir));
+$("btnCrearCorrida").addEventListener("click", async () => {
+  if (!ncFecha.value) { ncMsg.innerHTML = '<div class="msg bad">Elija la fecha de la corrida.</div>'; return; }
+  if ((ncFecha.min && ncFecha.value < ncFecha.min) || (ncFecha.max && ncFecha.value > ncFecha.max)) {
+    ncMsg.innerHTML = `<div class="msg bad">La fecha tiene que estar dentro de la campaña (${escapeHtml(Campanas.etiqueta(CAMP))}).</div>`; return;
+  }
+  const b = $("btnCrearCorrida");
+  b.disabled = true;
+  try {
+    const r = await apiPost("/api/maracuya/corridas", { fecha: ncFecha.value, tipo_proceso: ncTipo.value, variante: ncOrg.checked ? "ORG NP" : null, lotes: [] });
+    form.style.display = "none"; ncMsg.innerHTML = "";
+    avisar(`Corrida creada: ${r.nombre}.`, "ok");
+    await cargar();
+  } catch (e) { ncMsg.innerHTML = `<div class="msg bad">${escapeHtml(e.message)}</div>`; }
+  finally { b.disabled = false; }
+});
+
+// ---------- reporte por período
+const repDesde = $("repDesde"), repHasta = $("repHasta"), repMsg = $("repMsg");
+let presetActivo = "campana";
+const isoFecha = (d) => { const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+function marcarPreset(preset) {
+  presetActivo = preset;
+  document.querySelectorAll(".chip-filter[data-preset]").forEach((x) => x.classList.toggle("active", x.dataset.preset === preset));
+}
+function aplicarPreset(preset) {
+  const hoy = new Date();
+  let desde, hasta = hoy;
+  if (preset === "semana") {
+    desde = new Date(hoy);
+    desde.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));                    // lunes
+  } else if (preset === "mes") {
+    desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  } else if (preset === "mespasado") {
+    desde = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+    hasta = new Date(hoy.getFullYear(), hoy.getMonth(), 0);                      // último día del mes pasado
+  } else {                                                                      // toda la campaña: de su inicio a hoy (o a su fin, si ya terminó)
+    if (!CAMP) return;
+    const r = Campanas.rango(CAMP);
+    desde = new Date(r.desde + "T12:00:00");
+    hasta = new Date(r.hasta + "T12:00:00");
+  }
+  repDesde.value = isoFecha(desde);
+  repHasta.value = isoFecha(hasta);
+}
+document.querySelectorAll(".chip-filter[data-preset]").forEach((b) => {
+  b.addEventListener("click", () => { marcarPreset(b.dataset.preset); aplicarPreset(b.dataset.preset); repMsg.innerHTML = ""; });
+});
+[repDesde, repHasta].forEach((inp) => inp.addEventListener("input", () => {
+  document.querySelectorAll(".chip-filter[data-preset]").forEach((x) => x.classList.remove("active"));
+  presetActivo = null;
+  repMsg.innerHTML = "";
+}));
+$("btnReportePeriodo").addEventListener("click", () => {
+  if (!repDesde.value || !repHasta.value) { repMsg.innerHTML = '<div class="msg bad">Elija la fecha «desde» y «hasta».</div>'; return; }
+  if (repDesde.value > repHasta.value) { repMsg.innerHTML = '<div class="msg bad">La fecha "desde" no puede ser posterior a "hasta".</div>'; return; }
+  repMsg.innerHTML = "";
+  window.open(`/api/maracuya/reporte-periodo.pdf?desde=${repDesde.value}&hasta=${repHasta.value}&${Campanas.consulta("maracuya")}&t=${Date.now()}`, "_blank", "noopener");
+});
+marcarPreset("campana");
+
+cargar();
+})();
+</script>
+</body>
+</html>

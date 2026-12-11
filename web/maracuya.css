@@ -1,0 +1,86 @@
+/* Campaña maracuyá: mismos componentes que la de naranja (style.css), con el amarillo de la maracuyá como acento.
+   --camp es el amarillo de la cáscara; --camp-ink, el marrón oscuro de las pepas, para el texto que va encima;
+   --camp-text y --camp-deep son dos tonos más profundos para texto y contornos sobre fondo claro.
+   Solo se aplica a las páginas con <body class="camp-my">. */
+body.camp-my{
+  --camp:#EDC531; --camp-light:#F7E07E; --camp-tint:#FFF4C9; --camp-text:#7A5800; --camp-ink:#2E2300; --camp-deep:#B88A00;
+}
+body.camp-my .hero{
+  background:
+    radial-gradient(620px circle at 88% -12%, color-mix(in srgb, var(--camp) 36%, transparent), transparent 62%),
+    var(--forest);
+}
+body.camp-my .section-head h2::before,
+body.camp-my .panel-head h3::before{background:var(--camp)}
+body.camp-my .panel::before{background:linear-gradient(90deg,var(--forest-2),var(--camp))}
+body.camp-my .foot-rule{background:var(--camp)}
+body.camp-my .btn{background:var(--camp);color:var(--camp-ink)}
+body.camp-my .btn:hover{background:color-mix(in srgb, var(--camp) 84%, #fff)}
+body.camp-my .lote-link,
+body.camp-my .btn-link.strong{color:var(--camp-text)}
+body.camp-my .btn-link:hover,
+body.camp-my .btn-ordenar:hover{color:var(--camp-text)}
+body.camp-my input:focus,
+body.camp-my select:focus,
+body.camp-my textarea:focus{outline-color:var(--camp-deep)}
+body.camp-my .chip-filter:hover{border-color:var(--camp-deep)}
+body.camp-my .chip-filter.active{background:var(--camp);border-color:var(--camp);color:var(--camp-ink)}
+body.camp-my .corrida.live{border-color:var(--camp-deep)}
+
+/* ---------- piezas sueltas ---------- */
+.pill.camp{background:var(--camp-tint);color:var(--camp-text)}
+.my-avisos{margin:0;padding-left:18px;font-size:13px;line-height:1.6}
+
+/* ---------- Dashboards: buscador y totales de la tabla de detalle ---------- */
+.dv-buscar-fila{margin:0 0 12px}
+.dv-buscar{width:100%;max-width:380px;font:inherit;font-size:13.5px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm,8px);background:var(--surface);color:var(--text)}
+.dv-buscar:focus{outline:2px solid var(--citrus);outline-offset:1px}
+.dv-tabla tfoot td{border-top:2px solid var(--border-strong,var(--border));border-bottom:0;font-weight:600;background:var(--row-alt);padding-top:11px;padding-bottom:11px}
+body.camp-my .lookup-row{gap:14px}
+body.camp-my .lookup-row span:last-child{text-align:right}
+body.camp-my .prod-pt{white-space:nowrap}
+body.camp-my .corrida-name .tag{font-size:10.5px;vertical-align:2px;margin-left:6px}
+
+/* ---------- Registrar lotes: «Lotes de esta corrida» ---------- */
+.solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.resumen-corrida{padding:14px 20px 4px}
+.resumen-nombre{font-size:15px;font-weight:600;color:var(--text)}
+.resumen-nombre .tag{font-size:10.5px;font-weight:600;margin-left:6px;vertical-align:2px;padding:2px 8px;border-radius:99px;background:var(--camp-tint);color:var(--camp-text)}
+.tabla-lotes-corrida th,.tabla-lotes-corrida td{padding:8px 8px;white-space:nowrap}
+.tabla-lotes-corrida th:first-child,.tabla-lotes-corrida td:first-child{padding-left:20px}
+.tabla-lotes-corrida th:last-child,.tabla-lotes-corrida td:last-child{padding-right:12px}
+.tabla-lotes-corrida td.apagado{color:var(--text-muted)}
+.tabla-lotes-corrida td.acciones{text-align:right}
+.tabla-lotes-corrida .icono{display:inline-grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--text-muted);cursor:pointer;transition:background .15s,color .15s}
+.tabla-lotes-corrida .icono svg{width:15px;height:15px}
+.tabla-lotes-corrida .icono:hover{background:var(--surface-2);color:var(--text)}
+.tabla-lotes-corrida .icono.malo:hover{background:var(--bad-bg);color:var(--bad)}
+.tabla-lotes-corrida .icono:focus-visible{outline:2px solid var(--camp-deep);outline-offset:1px}
+.tabla-lotes-corrida tbody tr.editando td{background:var(--camp-tint)}
+.tabla-lotes-corrida tbody tr.total td{border-top:2px solid var(--border);border-bottom:0;background:var(--row-alt);font-weight:600;color:var(--text)}
+@media (max-width:480px){          /* en el celular cabe todo sin deslizar: el descuento se deduce de neto y «con dscto.» */
+  .tabla-lotes-corrida th:nth-child(3),.tabla-lotes-corrida td:nth-child(3){display:none}
+  .tabla-lotes-corrida th,.tabla-lotes-corrida td{padding-left:6px;padding-right:6px}
+  .tabla-lotes-corrida th:first-child,.tabla-lotes-corrida td:first-child{padding-left:14px}
+  .tabla-lotes-corrida th:last-child,.tabla-lotes-corrida td:last-child{padding-right:8px}
+}
+
+/* ---------- Lotes: tabla principal (los nombres se parten en dos líneas como máximo y los números no se parten nunca) ---------- */
+@media (min-width:761px){
+  .tabla-lotes-lista th,.tabla-lotes-lista td{padding-left:16px;padding-right:16px}
+  .tabla-lotes-lista th:first-child,.tabla-lotes-lista td:first-child{padding-left:22px}
+  .tabla-lotes-lista th:last-child,.tabla-lotes-lista td:last-child{padding-right:22px}
+  .tabla-lotes-lista td:nth-child(2){min-width:200px}
+  .tabla-lotes-lista td:nth-child(3){min-width:140px}
+  .tabla-lotes-lista td.right,.tabla-lotes-lista th.right{white-space:nowrap}
+}
+.celda-doble{display:inline-block;text-align:right}
+.celda-doble .num-sub{display:block}
+a.tag{text-decoration:none}
+a.tag:hover{text-decoration:underline}
+/* lotes de un tanque (Medición de tanques): amarillo de la campaña, no el naranja de la otra */
+.camp-my .chips-lotes .chip-lote:has(input:checked){background:var(--camp);border-color:var(--camp);color:var(--camp-ink)}
+.camp-my .chips-lotes .chip-lote:has(input:focus-visible){outline-color:var(--camp)}
+/* Dashboards de maracuyá: 6 tarjetas (con «Tiempo parado»): 3 por fila en pantalla ancha para que no quede una sola suelta */
+.camp-my .dv-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.camp-my .dv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

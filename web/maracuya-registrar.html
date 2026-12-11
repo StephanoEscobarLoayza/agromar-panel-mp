@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registrar lotes de maracuyá · Agromar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="style.css?v=20261224">
+<link rel="stylesheet" href="maracuya.css?v=20261223">
+</head>
+<body class="camp-my" data-campana="maracuya">
+
+<div class="hero">
+  <div class="wrap hero-inner">
+    <div class="mark-row">
+      <div>
+        <div class="mark"><span class="agro">agro</span><span class="dot"></span><span class="mar">mar</span></div>
+        <div class="mark-sub">Industrial</div>
+      </div>
+      <nav class="tabs">
+        <button type="button" class="nav-dropdown-btn active" data-menu="menuRegistro">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2.3" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="2.3" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/></svg>
+          Registro
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuCalidad">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M7 2.5h4M7.5 2.5v4.2L4 13.5a1.3 1.3 0 0 0 1.15 1.9h7.7A1.3 1.3 0 0 0 14 13.5l-3.5-6.8V2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Calidad
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuParadas">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Paradas
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </nav>
+    </div>
+    <p class="hero-eyebrow">Panel de cuadre — campaña maracuyá</p>
+    <h1 class="hero-title">Registrar lotes</h1>
+    <p class="hero-sub">Elija la corrida y escriba el lote; el resto se completa automáticamente.</p>
+  </div>
+  <div class="wave">
+    <svg viewBox="0 0 1080 90" preserveAspectRatio="none"><path d="M0,40 C 220,90 420,0 620,30 C 820,60 960,10 1080,35 L1080,90 L0,90 Z" fill="var(--bg)"/></svg>
+  </div>
+</div>
+
+<div class="wrap" style="margin-top:-36px;position:relative;z-index:2">
+  <section class="split" style="margin-top:0">
+    <div class="panel">
+      <div class="panel-head"><h3 id="titForm">Nuevo lote</h3></div>
+      <div class="form-body">
+        <div class="field">
+          <label for="corrida">Corrida</label>
+          <select id="corrida"></select>
+          <button type="button" class="btn-link" id="verCerradas" hidden style="margin-top:6px"></button>
+        </div>
+
+        <div class="field">
+          <label for="lote">Número de lote</label>
+          <input type="number" id="lote" min="1" step="1" inputmode="numeric" placeholder="Ej. 9515">
+        </div>
+
+        <div id="loteInfo"></div>
+
+        <div id="datosNuevo" hidden>
+          <div class="hint-line" style="margin-bottom:10px">Es un lote que todavía no figura en ninguna corrida: complete sus datos.</div>
+          <div class="two-col">
+            <div class="field"><label for="fFecha">Fecha de ingreso</label><input type="date" id="fFecha"></div>
+            <div class="field"><label for="fProveedor">Proveedor</label><input type="text" id="fProveedor" maxlength="120" autocomplete="off" list="listaProveedores"></div>
+          </div>
+          <div class="two-col" style="margin-top:12px">
+            <div class="field"><label for="fProcedencia">Procedencia</label><input type="text" id="fProcedencia" maxlength="120" autocomplete="off" list="listaProcedencias" placeholder="Ej. HUAURA"></div>
+            <div class="field"><label for="fDistrito">Distrito (opcional)</label><input type="text" id="fDistrito" maxlength="120" autocomplete="off"></div>
+          </div>
+        </div>
+
+        <div id="camposPeso" hidden>
+          <div class="two-col">
+            <div class="field"><label for="pNeto">Peso neto (kg)</label><input type="number" id="pNeto" min="0" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="pDscto">Descuento (kg, opcional)</label><input type="number" id="pDscto" min="0" step="any" inputmode="decimal"></div>
+          </div>
+          <div class="hint-line" style="margin:8px 0 12px">Peso con descuento: <strong id="pCon">—</strong></div>
+          <div class="two-col">
+            <div class="field"><label for="pBrixR">Brix de recepción (opcional)</label><input type="number" id="pBrixR" min="0" max="40" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="pBrixL">Brix de línea (opcional)</label><input type="number" id="pBrixL" min="0" max="40" step="any" inputmode="decimal"></div>
+          </div>
+          <div class="field" style="margin-top:12px"><label for="pMallas">N.º de mallas (opcional)</label><input type="number" id="pMallas" min="0" step="1" inputmode="numeric"></div>
+        </div>
+
+        <div id="mensaje"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn" id="btnGuardar" disabled style="flex:1 1 180px">Guardar lote</button>
+          <button type="button" class="btn-ghost" id="btnCancelar" style="padding:10px 22px" hidden>Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>Lotes de esta corrida</h3><span class="hint-line">Pesos en kg</span></div>
+      <div id="resumenCorrida" class="resumen-corrida"></div>
+      <div class="table-wrap">
+        <table class="tabla-lotes-corrida">
+          <thead><tr><th>Lote</th><th class="right">Neto</th><th class="right">Dscto.</th><th class="right">Con dscto.</th><th class="right">Brix</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
+          <tbody id="recientes"><tr><td colspan="6" class="empty">Elija una corrida</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <datalist id="listaProveedores"></datalist>
+  <datalist id="listaProcedencias"></datalist>
+
+  <div class="foot">
+    <div class="foot-rule"></div>
+    <div class="foot-line">Del campo a planta, cuadrado al kilo.</div>
+    <div class="foot-year">Campaña Maracuyá · 2026</div>
+  </div>
+</div>
+
+<div class="nav-dropdown-menu" id="menuRegistro" hidden>
+  <a href="tablero.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2" y="3" width="14" height="9.5" rx="1.3" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 15.5h5M9 12.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Tablero</a>
+  <a href="maracuya.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M3.5 14V9.5M9 14V4M14.5 14V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Dashboards</a>
+  <a href="maracuya-corridas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2 10h2.8l1.8-5.5L9.4 13l1.6-6.5H16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Corridas</a>
+  <a href="maracuya-registrar.html" class="active"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 3v12M3 9h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Registrar lotes</a>
+  <a href="maracuya-lotes.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2.5 6.2 9 3l6.5 3.2v6.6L9 16l-6.5-3.2V6.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.5 6.2 9 9.4l6.5-3.2M9 9.4V16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Lotes</a>
+  <a href="maracuya-trazabilidad.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="7.8" cy="7.8" r="4.8" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 11.5L15.5 15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Trazabilidad de lote</a>
+  <a href="maracuya-sincronizar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M14.5 5.2A6 6 0 0 0 4 8.3M3.5 12.8A6 6 0 0 0 14 9.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14.5 2.2v3.3h-3.3M3.5 15.8v-3.3h3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Sincronizar</a>
+</div>
+<div class="nav-dropdown-menu" id="menuCalidad" hidden>
+  <a href="maracuya-mediciones.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 2.5v4M6 3.2l1 3.6M12 3.2l-1 3.6M6 6.5h6l1.3 8a1.5 1.5 0 0 1-1.5 1.8H6.2A1.5 1.5 0 0 1 4.7 14.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Medición de tanques</a>
+</div>
+<div class="nav-dropdown-menu" id="menuParadas" hidden>
+  <a href="maracuya-paradas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Registrar paradas</a>
+</div>
+
+<script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
+<script>
+(function () {
+"use strict";
+Campanas.rotular("maracuya", "Maracuyá");
+const $ = (id) => document.getElementById(id);
+const corridaSel = $("corrida"), loteInput = $("lote"), recientes = $("recientes");
+let corridas = [], actual = null, ficha = null, editando = null, pedido = 0;
+
+const fechaCorta = (iso) => { if (!iso) return "—"; const [a, m, d] = String(iso).slice(0, 10).split("-").map(Number); return `${String(d).padStart(2, "0")} ${MESES_CORTOS[m - 1]} ${a}`; };
+const num = (id) => { const v = $(id).value.trim().replace(",", "."); return v === "" ? null : Number(v); };
+const texto = (id) => $(id).value.trim() || null;
+const nf = (n, dec = 0) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("es-PE", { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+const mensaje = (txt, tipo = "bad") => { $("mensaje").innerHTML = txt ? `<div class="msg ${tipo}">${escapeHtml(txt)}</div>` : ""; };
+const poner = (id, x) => { $(id).value = x === null || x === undefined ? "" : String(x); };
+
+// ---------- corridas y lotes de la corrida elegida
+// Como en naranja, el selector ofrece las corridas en curso, solo con su nombre. Las cerradas (para corregir algo) se piden aparte.
+let verCerradas = false;
+const opcion = (c) => `<option value="${c.id}">${escapeHtml(c.nombre)}${c.variante ? " · " + escapeHtml(c.variante) : ""}</option>`;
+function pintarSelector(elegir) {
+  const abiertas = corridas.filter((c) => c.estado === "abierta"), cerradas = corridas.filter((c) => c.estado !== "abierta");
+  const conCerradas = verCerradas || !abiertas.length;               // sin corridas en curso solo hay cerradas que mostrar
+  const previa = elegir || corridaSel.value;
+  corridaSel.innerHTML = !conCerradas ? abiertas.map(opcion).join("")
+    : abiertas.length ? `<optgroup label="En curso">${abiertas.map(opcion).join("")}</optgroup><optgroup label="Cerradas">${cerradas.map(opcion).join("")}</optgroup>`
+    : cerradas.map(opcion).join("");
+  if (previa && [...corridaSel.options].some((o) => o.value === String(previa))) corridaSel.value = String(previa);
+  const b = $("verCerradas");
+  b.hidden = !abiertas.length || !cerradas.length;
+  b.textContent = verCerradas ? "Ocultar las corridas cerradas" : `Ver también las corridas cerradas (${cerradas.length})`;
+}
+$("verCerradas").addEventListener("click", () => {
+  const antes = corridaSel.value;
+  verCerradas = !verCerradas;
+  pintarSelector();
+  if (corridaSel.value !== antes) cargarCorrida();                   // la elegida era cerrada y se ocultó: pasa a la primera en curso
+});
+
+async function cargarCorridas() {
+  corridas = (await apiGet("/api/maracuya/corridas?" + Campanas.consulta("maracuya"))).corridas;
+  if (!corridas.length) { corridaSel.innerHTML = '<option value="">No hay corridas: créelas en «Corridas»</option>'; return; }
+  const pedida = Number(new URLSearchParams(location.search).get("corrida"));
+  const pedidaCorrida = pedida ? corridas.find((c) => c.id === pedida) : null;
+  if (pedidaCorrida && pedidaCorrida.estado !== "abierta") verCerradas = true;        // se llegó desde una corrida cerrada: hay que poder verla
+  pintarSelector(pedidaCorrida ? pedida : null);
+  await cargarCorrida();
+  try {
+    const lotes = (await apiGet("/api/maracuya/lotes")).lotes;
+    const lista = (campo) => [...new Set(lotes.map((l) => l[campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")).map((v) => `<option value="${escapeHtml(v)}">`).join("");
+    $("listaProveedores").innerHTML = lista("proveedor");
+    $("listaProcedencias").innerHTML = lista("procedencia");
+  } catch (e) { /* las sugerencias son un extra */ }
+}
+
+async function cargarCorrida() {
+  const id = corridaSel.value;
+  actual = null;
+  if (!id) return;
+  try { actual = await apiGet(`/api/maracuya/corridas/${id}`); }
+  catch (e) { recientes.innerHTML = `<tr><td colspan="6"><div class="msg bad">${escapeHtml(e.message)}</div></td></tr>`; return; }
+  history.replaceState(null, "", `maracuya-registrar.html?corrida=${id}`);
+  limpiar();
+  pintarLotes();
+}
+corridaSel.addEventListener("change", cargarCorrida);
+
+function pintarLotes() {
+  const c = actual.corrida, ls = actual.lotes;
+  $("resumenCorrida").innerHTML = `<div class="resumen-nombre">${escapeHtml(c.nombre)}${c.variante ? ` <span class="tag">${escapeHtml(c.variante)}</span>` : ""}</div><div class="hint-line">${escapeHtml(c.tipo_proceso)}</div>` +
+    (actual.alertas.length ? `<div class="msg warn" style="margin-top:10px"><ul style="margin:0 0 0 16px;padding:0">${actual.alertas.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : "");
+  if (!ls.length) { recientes.innerHTML = '<tr><td colspan="6" class="empty">Sin lotes todavía</td></tr>'; return; }
+  const suma = (campo) => ls.reduce((s, l) => s + (l[campo] || 0), 0);
+  const menos = (n) => (n ? `−${fmtKg(n)}` : "—");
+  recientes.innerHTML = ls.map((l) => `
+    <tr${editando === l.id ? ' class="editando"' : ""}>
+      <td class="strong num" title="${escapeHtml([l.proveedor, l.procedencia].filter(Boolean).join(" · "))}">${l.lote_numero}</td>
+      <td class="right num">${fmtKg(l.peso_neto_kg)}</td>
+      <td class="right num apagado">${menos(l.kg_dscto)}</td>
+      <td class="right num strong">${fmtKg(l.peso_con_dscto_kg)}</td>
+      <td class="right num">${l.brix_recepcion === null ? "—" : nf(l.brix_recepcion, 1)}</td>
+      <td class="acciones">
+        <button type="button" class="icono" data-accion="editar" data-id="${l.id}" title="Corregir" aria-label="Corregir el lote ${l.lote_numero}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.7l2.5 2.5-7.4 7.4-3.1.6.6-3.1 7.4-7.4Z"/></svg></button>
+        <button type="button" class="icono malo" data-accion="quitar" data-id="${l.id}" title="Quitar" aria-label="Quitar el lote ${l.lote_numero}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+      </td>
+    </tr>`).join("") +
+    `<tr class="total"><td>Total (${ls.length})</td><td class="right num">${fmtKg(suma("peso_neto_kg"))}</td><td class="right num apagado">${menos(suma("kg_dscto"))}</td><td class="right num">${fmtKg(suma("peso_con_dscto_kg"))}</td><td colspan="2"></td></tr>`;
+}
+
+recientes.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-accion]");
+  if (!b) return;
+  const l = actual.lotes.find((x) => x.id === Number(b.dataset.id));
+  if (!l) return;
+  if (b.dataset.accion === "editar") return empezarEdicion(l);
+  if (!(await confirmar(`¿Quitar el lote ${l.lote_numero} (${fmtKg(l.peso_con_dscto_kg)} kg) de esta corrida?`))) return;
+  try {
+    await apiDelete(`/api/maracuya/corridas/${actual.corrida.id}/lotes/${l.id}`);
+    await recargar();
+    avisar(`Lote ${l.lote_numero} quitado.`, "ok");
+  } catch (e) { avisar(e.message); }
+});
+
+async function recargar() {
+  actual = await apiGet(`/api/maracuya/corridas/${actual.corrida.id}`);
+  limpiar();
+  pintarLotes();
+}
+
+// ---------- formulario
+function limpiar() {
+  editando = null; ficha = null; ++pedido;
+  $("titForm").textContent = "Nuevo lote";
+  $("btnGuardar").textContent = "Guardar lote";
+  $("btnCancelar").hidden = true;
+  loteInput.value = ""; loteInput.disabled = false;
+  ["fFecha", "fProveedor", "fProcedencia", "fDistrito", "pNeto", "pDscto", "pBrixR", "pBrixL", "pMallas"].forEach((i) => { $(i).value = ""; });
+  mensaje("");
+  pintarForm();
+}
+
+function pintarForm() {
+  const hay = ficha !== null || editando !== null;
+  $("camposPeso").hidden = !hay;
+  $("datosNuevo").hidden = !(ficha && !ficha.existe) && editando === null;
+  $("btnGuardar").disabled = !hay || !actual;
+  const info = $("loteInfo");
+  if (ficha && ficha.existe && editando === null) {
+    const lugar = [...new Set([ficha.procedencia, ficha.distrito].filter(Boolean))].join(" · ") || "—";
+    info.innerHTML = `<div class="lookup">
+      <div class="lookup-row"><span>Proveedor</span><span>${escapeHtml(ficha.proveedor || "—")}</span></div>
+      <div class="lookup-row"><span>Procedencia</span><span>${escapeHtml(lugar)}</span></div>
+      <div class="lookup-row"><span>Fecha de ingreso</span><span>${fechaCorta(ficha.fecha_ingreso)}</span></div>
+      <div class="lookup-row saldo"><span>Ya usado en</span><span class="num">${ficha.usos} ${ficha.usos === 1 ? "corrida" : "corridas"}</span></div>
+    </div>`;
+  } else info.innerHTML = "";
+  pintarCon();
+}
+
+function pintarCon() {
+  const n = num("pNeto"), d = num("pDscto") || 0;
+  $("pCon").textContent = n === null || Number.isNaN(n) ? "—" : `${fmtKg(Math.max(0, n - d))} kg`;
+}
+["pNeto", "pDscto"].forEach((id) => $(id).addEventListener("input", pintarCon));
+
+loteInput.addEventListener("input", () => {
+  if (editando !== null) return;
+  const n = Number(loteInput.value), mio = ++pedido;
+  ficha = null; mensaje("");
+  pintarForm();
+  if (!Number.isInteger(n) || n < 1) return;
+  setTimeout(async () => {
+    if (mio !== pedido) return;
+    try {
+      const f = await apiGet(`/api/maracuya/lotes/${n}/ficha`);
+      if (mio !== pedido) return;
+      ficha = f;
+      if (f.existe) { poner("pBrixR", f.brix_recepcion); }
+      pintarForm();
+    } catch (e) { if (mio === pedido) mensaje(e.message); }
+  }, 350);
+});
+
+function empezarEdicion(l) {
+  editando = l.id; ficha = null; ++pedido;
+  $("titForm").textContent = `Corregir el lote ${l.lote_numero}`;
+  $("btnGuardar").textContent = "Guardar cambios";
+  $("btnCancelar").hidden = false;
+  poner("lote", l.lote_numero);
+  poner("fFecha", l.fecha_ingreso ? String(l.fecha_ingreso).slice(0, 10) : ""); poner("fProveedor", l.proveedor); poner("fProcedencia", l.procedencia); poner("fDistrito", l.distrito);
+  poner("pNeto", l.peso_neto_kg); poner("pDscto", l.kg_dscto); poner("pBrixR", l.brix_recepcion); poner("pBrixL", l.brix_linea); poner("pMallas", l.mallas);
+  mensaje("");
+  pintarForm();
+  pintarLotes();
+  $("titForm").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+$("btnCancelar").addEventListener("click", () => { limpiar(); pintarLotes(); });
+
+$("btnGuardar").addEventListener("click", async () => {
+  mensaje("");
+  const numero = Number(loteInput.value);
+  if (!Number.isInteger(numero) || numero < 1) return mensaje("Escriba el número del lote.");
+  const neto = num("pNeto");
+  if (neto === null || Number.isNaN(neto) || neto <= 0) return mensaje("Escriba el peso neto del lote, en kg.");
+  const actualFila = editando !== null ? actual.lotes.find((x) => x.id === editando) : null;
+  const base = ficha && ficha.existe
+    ? { fecha_ingreso: ficha.fecha_ingreso ? String(ficha.fecha_ingreso).slice(0, 10) : null, proveedor: ficha.proveedor, procedencia: ficha.procedencia, distrito: ficha.distrito, grp: ficha.grp }
+    : { fecha_ingreso: $("fFecha").value || null, proveedor: texto("fProveedor"), procedencia: texto("fProcedencia"), distrito: texto("fDistrito"), grp: actualFila ? actualFila.grp : null };
+  const cuerpo = { lote_numero: numero, ...base, peso_neto_kg: neto, mallas: num("pMallas"), kg_dscto: num("pDscto"), brix_recepcion: num("pBrixR"), brix_linea: num("pBrixL") };
+  if (Object.values(cuerpo).some((x) => Number.isNaN(x))) return mensaje("Hay un valor que no es un número.");
+  const b = $("btnGuardar");
+  b.disabled = true;
+  try {
+    const url = `/api/maracuya/corridas/${actual.corrida.id}/lotes`;
+    const era = editando !== null;
+    if (era) await apiPost(`${url}/${editando}`, cuerpo); else await apiPost(url, cuerpo);
+    await recargar();
+    avisar(era ? `Lote ${numero} corregido.` : `Lote ${numero} guardado en ${actual.corrida.nombre}.`, "ok");
+    if (!era) loteInput.focus();
+  } catch (e) { mensaje(e.message); b.disabled = false; }
+});
+
+(async function () {
+  pintarForm();
+  try { await cargarCorridas(); }
+  catch (e) { recientes.innerHTML = `<tr><td colspan="6"><div class="msg bad">${escapeHtml(e.message)}</div></td></tr>`; }
+})();
+})();
+</script>
+</body>
+</html>

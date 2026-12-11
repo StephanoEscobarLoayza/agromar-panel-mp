@@ -1,0 +1,488 @@
+"""Reportes de la campaña maracuyá: PDF de una corrida, PDF de un período y Excel de trazabilidad de una corrida.
+
+Mismo aspecto y mismas piezas que los de naranja (reporte_base.py y reporte_graficos.py), pero con lo que tiene esta campaña:
+lotes de fruta, producto terminado (pulpa en tambores), semilla y cáscara, más las paradas y la medición de tanques de la corrida.
+Son funciones puras: reciben los datos ya leídos y devuelven los bytes del archivo.
+"""
+from datetime import datetime
+from io import BytesIO
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+from reportlab.lib.colors import HexColor
+from reportlab.lib.units import mm
+from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
+
+from reporte_base import (
+    FOREST_2, OK, OK_BG, PAGE_W, MARGIN, TEXT, WARN, WARN_BG,
+    encabezado, fmt_fecha, fmt_kg, fmt_minutos, fmt_num, fmt_tambores, header_footer, kpi_card, nuevo_doc, seccion, style_footnote, style_kpi_label, tabla,
+)
+from reporte_graficos import Anillo, BarraCelda, BarrasH, ColumnasApiladas, SERIE_AZUL, color_tipo, corto_proveedor
+from reporte_periodo import _columnas_de_tiempo
+from reporte_corrida import _grafico_tanques, _tabla_mediciones, _tabla_paradas
+
+# ancho que de verdad tiene el área de contenido: el marco de la página deja 6 pt de relleno a cada lado
+ANCHO_UTIL = PAGE_W - 2 * MARGIN - 12
+TIPOS_ORDEN = ["JSA", "JCC", "JSC"]
+CAMP = HexColor("#E0B21E")      # amarillo de la campaña, para las barras de paradas
+
+
+def _grafico_paradas_por_area(paradas):
+    """Barras del tiempo parado por área (solo con 2 o más áreas), en el amarillo de la campaña."""
+    acc = {}
+    for p in paradas:
+        if p.get("duracion_minutos") is not None:
+            k = p.get("area_proceso") or "Sin especificar"
+            acc[k] = acc.get(k, 0.0) + float(p["duracion_minutos"])
+    if len(acc) < 2:
+        return None
+    total = sum(acc.values()) or 1
+    return BarrasH(ANCHO_UTIL, [{"etiqueta": k, "valor": v, "texto": fmt_minutos(v), "nota": f"{v / total * 100:.0f} %", "color": CAMP}
+                                for k, v in sorted(acc.items(), key=lambda kv: kv[1], reverse=True)[:8]], ancho_etq=110)
+
+
+def _f(v):
+    return float(v) if v is not None else None
+
+
+def _pct(r):
+    return "—" if r is None else f"{float(r) * 100:.2f} %"
+
+
+def _grid_kpis(kpis):
+    """Tarjetas de a 3 por fila; una sola en la fila va centrada."""
+    ancho = (PAGE_W - 2 * MARGIN - 2 * 6) / 3
+    filas = []
+    for i in range(0, len(kpis), 3):
+        tarjetas = [kpi_card(etq, valor, ancho, color_valor=color) for etq, valor, color in kpis[i:i + 3]]
+        faltan = 3 - len(tarjetas)
+        filas.append(["", tarjetas[0], ""] if faltan == 2 else tarjetas + [""] * faltan)
+    t = Table(filas, colWidths=[ancho] * 3, spaceBefore=4)
+    t.setStyle(TableStyle([
+        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    return t
+
+
+def _anillo_y_barras(rend, mp, pt):
+    ancho_anillo = 38 * mm
+    par = Table([[
+        Anillo(30 * mm, rend, f"{rend * 100:.1f} %", "Rendimiento"),
+        BarrasH(ANCHO_UTIL - ancho_anillo, [
+            {"etiqueta": "MP procesada", "valor": mp, "texto": f"{fmt_kg(mp)} kg", "color": FOREST_2},
+            {"etiqueta": "Producto terminado", "valor": pt, "texto": f"{fmt_kg(pt)} kg", "nota": f"{rend * 100:.1f} % de la MP", "color": SERIE_AZUL},
+        ], ancho_etq=96),
+    ]], colWidths=[ancho_anillo, ANCHO_UTIL - ancho_anillo])
+    par.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (0, 0), (0, 0), "LEFT"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]))
+    return par
+
+
+# ---------------------------------------------------------------------------
+# PDF de una corrida
+# ---------------------------------------------------------------------------
+def _tabla_lotes(lotes):
+    maximo = max((_f(l.get("peso_con_dscto_kg")) or 0 for l in lotes), default=0)
+    filas = []
+    for l in lotes:
+        kg = _f(l.get("peso_con_dscto_kg"))
+        nota = f"-{fmt_kg(l['kg_dscto'])} kg dscto." if l.get("kg_dscto") else None
+        filas.append([
+            f"#{l['lote_numero']}",
+            l.get("proveedor") or "—",
+            l.get("procedencia") or "—",
+            fmt_fecha(l.get("fecha_ingreso")) if l.get("fecha_ingreso") else "—",
+            BarraCelda(36 * mm - 12, kg, maximo, FOREST_2, fmt_kg(kg), nota=nota) if kg is not None else "—",
+            fmt_num(_f(l.get("brix_recepcion")), 2),
+            fmt_num(_f(l.get("brix_linea")), 2),
+        ])
+    return tabla(["Lote", "Proveedor", "Procedencia", "Ingreso", "Kg usados", "Brix rec.", "Brix línea"], filas,
+                 [14 * mm, 42 * mm, 26 * mm, 22 * mm, 36 * mm, 16 * mm, 16 * mm], align_derecha_desde=5)
+
+
+def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, paradas=None, mediciones=None) -> bytes:
+    """corrida y lotes: como los devuelve maracuya_registro.detalle_corrida. alertas: textos de diferencias que conviene revisar.
+    paradas: las de maracuya_paradas.listar (con duracion_minutos); mediciones: las de maracuya_tanques.listar."""
+    paradas, mediciones = paradas or [], mediciones or []
+    buf = BytesIO()
+    nombre = corrida.get("nombre") or corrida.get("hoja") or "Corrida"
+    doc = nuevo_doc(buf, f"Cuadre - {nombre}")
+
+    suma = sum(_f(l.get("peso_con_dscto_kg")) or 0 for l in lotes)
+    mp = _f(corrida.get("mp_kg")) or (suma or None)
+    pt = _f(corrida.get("pt_kg"))
+    rend = _f(corrida.get("rendimiento")) or (pt / mp if pt and mp else None)
+    horas = _f(corrida.get("horas_pulpeado"))
+    tambores, peso_t = corrida.get("tambores"), _f(corrida.get("peso_tambor_kg"))
+    abierta = corrida.get("estado") == "abierta"
+
+    story = [
+        encabezado("Cuadre de corrida · maracuyá", nombre,
+                   fmt_fecha(corrida.get('fecha')),
+                   ("En curso", WARN, WARN_BG) if abierta else ("Cerrada", OK, OK_BG)),
+        Spacer(1, 6 * mm),
+        *seccion("Resumen"),
+    ]
+    kpis = [("MP procesada", f"{fmt_kg(mp)} kg" if mp else "—", TEXT), ("Lotes de fruta", str(len(lotes)), TEXT)]
+    if pt:
+        kpis.append(("Producto terminado", f"{fmt_kg(pt)} kg", TEXT))
+    if tambores:
+        kpis.append(("Tambores", f"{fmt_tambores(tambores)}" + (f" × {fmt_kg(peso_t)} kg" if peso_t else ""), TEXT))
+    if _f(corrida.get("volumen_litros")):
+        kpis.append(("Volumen", f"{fmt_kg(corrida['volumen_litros'])} L", TEXT))
+    if _f(corrida.get("brix_tk")):
+        kpis.append(("Brix del tanque", fmt_num(_f(corrida["brix_tk"]), 1), TEXT))
+    if horas:
+        kpis.append(("Horas de pulpeado", fmt_num(horas, 1), TEXT))
+        if mp:
+            kpis.append(("MP por hora", f"{fmt_kg(mp / horas)} kg", TEXT))
+    if _f(corrida.get("semilla_kg")):
+        kpis.append(("Semilla", f"{fmt_kg(corrida['semilla_kg'])} kg", TEXT))
+    if _f(corrida.get("cascara_kg")):
+        kpis.append(("Cáscara", f"{fmt_kg(corrida['cascara_kg'])} kg", TEXT))
+    paradas_cerradas = [p for p in paradas if p.get("duracion_minutos") is not None]
+    min_parado = sum(float(p["duracion_minutos"]) for p in paradas_cerradas)
+    if paradas:
+        kpis.append(("Tiempo parado", fmt_minutos(min_parado) + (" · hay una en curso" if len(paradas_cerradas) < len(paradas) else ""), TEXT))
+    story.append(_grid_kpis(kpis))
+    story.append(Spacer(1, 6 * mm))
+
+    if rend and pt and mp:
+        story.extend(seccion("Rendimiento de producción"))
+        story.append(_anillo_y_barras(rend, mp, pt))
+        story.append(Spacer(1, 1 * mm))
+        story.append(Paragraph("El rendimiento es el producto terminado dividido entre la MP procesada.", style_footnote))
+        story.append(Spacer(1, 3 * mm))
+
+    story.extend(seccion(f"Lotes de fruta consumidos ({len(lotes)})", largo=True))
+    story.append(_tabla_lotes(lotes) if lotes else Paragraph("Todavía no hay lotes de fruta registrados en esta corrida.", style_footnote))
+    if lotes:
+        story.append(Spacer(1, 2 * mm))
+        story.append(Paragraph(f"Suma de los lotes: {fmt_kg(suma)} kg (peso neto menos el descuento). La barra de «Kg usados» compara los lotes entre sí.", style_footnote))
+
+    salidas = []
+    if pt:
+        detalle = " · ".join(x for x in (
+            f"{fmt_tambores(tambores)} tambores" + (f" × {fmt_kg(peso_t)} kg" if peso_t else "") if tambores else None,
+            f"{fmt_kg(corrida['volumen_litros'])} L" if _f(corrida.get("volumen_litros")) else None,
+            f"Brix {fmt_num(_f(corrida['brix_tk']), 1)}" if _f(corrida.get("brix_tk")) else None,
+        ) if x)
+        salidas.append(["Pulpa de maracuyá (producto terminado)", detalle or "—", fmt_kg(pt)])
+    if _f(corrida.get("semilla_kg")):
+        salidas.append(["Semilla", "Subproducto", fmt_kg(corrida["semilla_kg"])])
+    if _f(corrida.get("cascara_kg")):
+        salidas.append(["Cáscara", "Subproducto", fmt_kg(corrida["cascara_kg"])])
+    if salidas:
+        story.append(Spacer(1, 8 * mm))
+        story.extend(seccion(f"Productos de salida ({len(salidas)})"))
+        story.append(tabla(["Producto", "Detalle", "Kg"], salidas, [70 * mm, 74 * mm, 24 * mm], align_derecha_desde=2))
+        if corrida.get("codigo_lote_pt"):
+            story.append(Spacer(1, 2 * mm))
+            story.append(Paragraph(f"Código del lote de producto terminado: {corrida['codigo_lote_pt']} (cada tambor lleva ese código y su número).", style_footnote))
+
+    if mediciones:
+        story.append(Spacer(1, 8 * mm))
+        story.extend(seccion(f"Medición de tanques ({len(mediciones)})", largo=len(mediciones) >= 6))
+        g_tanques = _grafico_tanques(mediciones)
+        if g_tanques:
+            story.append(g_tanques)
+            story.append(Spacer(1, 3 * mm))
+        story.append(_tabla_mediciones(mediciones))
+        story.append(Spacer(1, 2 * mm))
+        story.append(Paragraph("Brix, acidez y pH medidos en cada tanque. El ratio es el Brix final dividido entre la acidez.", style_footnote))
+
+    if paradas:
+        story.append(Spacer(1, 8 * mm))
+        story.extend(seccion(f"Paradas registradas ({len(paradas)})", largo=len(paradas) >= 6))
+        story.append(Paragraph(f"{len(paradas)} {'parada' if len(paradas) == 1 else 'paradas'} · {fmt_minutos(min_parado)} con la planta parada.", style_footnote))
+        story.append(Spacer(1, 3 * mm))
+        g_area = _grafico_paradas_por_area(paradas)
+        if g_area:
+            story.append(Paragraph("Tiempo parado por área", style_kpi_label))
+            story.append(Spacer(1, 2 * mm))
+            story.append(g_area)
+            story.append(Spacer(1, 4 * mm))
+        story.append(_tabla_paradas(sorted(paradas, key=lambda p: p.get("hora_inicio") or "")))
+
+    if alertas:
+        story.append(Spacer(1, 8 * mm))
+        story.extend(seccion("Diferencias para revisar"))
+        for a in alertas:
+            story.append(Paragraph(f"• {a}", style_footnote))
+            story.append(Spacer(1, 1 * mm))
+
+    doc.build(story, onFirstPage=lambda c, d: header_footer(c, d, nombre), onLaterPages=lambda c, d: header_footer(c, d, nombre))
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# PDF de un período (a partir de lo mismo que arma el panel de Dashboards)
+# ---------------------------------------------------------------------------
+def generar_reporte_periodo_pdf(d: dict) -> bytes:
+    """d: lo que devuelve maracuya.dashboard() para el período (kpis, por_tipo, corridas, proveedores, procedencias)."""
+    buf = BytesIO()
+    desde = datetime.fromisoformat(d["periodo"]["desde"][:10]).date()
+    hasta = datetime.fromisoformat(d["periodo"]["hasta"][:10]).date()
+    doc = nuevo_doc(buf, f"Resumen de producción de maracuyá {desde} a {hasta}")
+    k, corridas = d["kpis"], d["corridas"]
+    mp_total = _f(k.get("mp_kg")) or 0.0
+
+    story = [
+        encabezado("Resumen de producción · maracuyá", "Por período", f"{fmt_fecha(desde)} — {fmt_fecha(hasta)}"),
+        Spacer(1, 10 * mm),
+        *seccion("Resumen"),
+    ]
+    kpis = [("MP procesada", f"{fmt_kg(mp_total)} kg", TEXT), ("Corridas", str(k.get("corridas") or 0), TEXT)]
+    if k.get("promedio_kg"):
+        kpis.append(("Promedio por corrida", f"{fmt_kg(k['promedio_kg'])} kg", TEXT))
+    if k.get("pt_kg"):
+        kpis.append(("Producto terminado", f"{fmt_kg(k['pt_kg'])} kg", TEXT))
+    if k.get("tambores"):
+        kpis.append(("Tambores", fmt_tambores(k["tambores"]), TEXT))
+    if k.get("rend") is not None:
+        kpis.append(("Rendimiento", _pct(k["rend"]), TEXT))
+    par = d.get("paradas") or {}
+    if k.get("n_paradas"):
+        kpis.append(("Tiempo parado", fmt_minutos(k.get("min_parado") or 0), TEXT))
+    story.append(_grid_kpis(kpis))
+    if corridas:
+        story.append(Spacer(1, 4 * mm))
+        story.append(Paragraph(
+            "El rendimiento del período se pondera por la MP de cada corrida (no es un promedio de porcentajes) y solo cuenta las corridas "
+            "que tienen producto terminado. En la tabla de corridas se muestra el de cada una.", style_footnote))
+
+    def tipo_de(c):
+        return c["tipo"] if c["tipo"] in TIPOS_ORDEN else "Otro"
+
+    columnas, etiquetas_t, clave_de, por_semana = _columnas_de_tiempo(desde, hasta)
+    if corridas and mp_total > 0:
+        presentes = [t for t in TIPOS_ORDEN + ["Otro"] if any(tipo_de(c) == t for c in corridas)]
+        pos = {c: n for n, c in enumerate(columnas)}
+        valores = [[0.0] * len(presentes) for _ in columnas]
+        for c in corridas:
+            dia = datetime.fromisoformat(c["fecha"][:10]).date()
+            if clave_de(dia) in pos:
+                valores[pos[clave_de(dia)]][presentes.index(tipo_de(c))] += c["mp_kg"] or 0
+        story.append(Spacer(1, 6 * mm))
+        story.extend(seccion("MP procesada en el tiempo"))
+        story.append(ColumnasApiladas(ANCHO_UTIL, 150, etiquetas_t, [(t, color_tipo(t)) for t in presentes], valores))
+        story.append(Spacer(1, 1 * mm))
+        story.append(Paragraph(
+            "Kg de MP por semana (cada columna parte del lunes), según el tipo de proceso de cada corrida." if por_semana
+            else "Kg de MP por día, según el tipo de proceso de cada corrida.", style_footnote))
+
+    if d.get("por_tipo"):
+        story.append(Spacer(1, 6 * mm))
+        story.extend(seccion("MP por tipo de proceso"))
+        story.append(BarrasH(ANCHO_UTIL, [{
+            "etiqueta": t["tipo"], "valor": t["mp_kg"], "texto": fmt_kg(t["mp_kg"]) + " kg",
+            "nota": f"{t['corridas']} {'corrida' if t['corridas'] == 1 else 'corridas'}" + (f" · {t['mp_kg'] / mp_total * 100:.0f} %" if mp_total > 0 else "")
+                    + (f" · rend. {_pct(t['rend'])}" if t.get("rend") is not None else ""),
+            "color": color_tipo(t["tipo"]),
+        } for t in d["por_tipo"]], ancho_etq=70))
+        story.append(Spacer(1, 1 * mm))
+        n_tot = (d.get("total_periodo") or {}).get("corridas", sum(t["corridas"] for t in d["por_tipo"]))
+        story.append(Paragraph(f"Total del período (todos los tipos): {n_tot} {'corrida' if n_tot == 1 else 'corridas'} · {fmt_kg(mp_total)} kg. "
+                               "El porcentaje es sobre la MP de todos los tipos.", style_footnote))
+
+    story.append(Spacer(1, 6 * mm))
+    story.extend(seccion(f"Corridas del período ({len(corridas)})", largo=True))
+    if corridas:
+        maximo = max((c["mp_kg"] or 0 for c in corridas), default=0)
+        filas = [[
+            c["nombre"], fmt_fecha(c["fecha"]), c["tipo"],
+            BarraCelda(46 * mm - 12, c["mp_kg"] or 0, maximo, color_tipo(tipo_de(c)), fmt_kg(c["mp_kg"])),
+            fmt_kg(c["pt_kg"]) if c.get("pt_kg") else "—", _pct(c.get("rend")),
+        ] for c in sorted(corridas, key=lambda c: (c["fecha"], c["id"]))]
+        con_pt = [c for c in corridas if c.get("pt_kg") and c.get("mp_kg")]
+        mp_pt = sum(c["mp_kg"] for c in con_pt)
+        filas.append([f"Total ({len(corridas)})", "", "", fmt_kg(mp_total), fmt_kg(sum(c.get("pt_kg") or 0 for c in corridas)),
+                      _pct(sum(c["pt_kg"] for c in con_pt) / mp_pt) if mp_pt else "—"])
+        story.append(tabla(["Corrida", "Fecha", "Tipo", "MP kg", "PT kg", "Rend."], filas,
+                           [44 * mm, 23 * mm, 16 * mm, 46 * mm, 22 * mm, 20 * mm], align_derecha_desde=4))
+        story.append(Spacer(1, 2 * mm))
+        story.append(Paragraph("La barra de «MP kg» lleva el color del tipo de proceso (mismos colores que en Dashboards).", style_footnote))
+    else:
+        story.append(Paragraph("Ninguna corrida en este período.", style_footnote))
+
+    if par.get("n"):
+        story.append(Spacer(1, 8 * mm))
+        story.extend(seccion("Paradas del período"))
+        story.append(Paragraph(f"{par['n']} {'parada' if par['n'] == 1 else 'paradas'} · {fmt_minutos(par['total_min'])} con la planta parada.", style_footnote))
+        story.append(Spacer(1, 3 * mm))
+        for titulo_p, clave_p in (("Tiempo parado por área", "por_area"), ("Tiempo parado por tipo", "por_tipo")):
+            items = par.get(clave_p) or []
+            if not items:
+                continue
+            tot_p = sum(x["min"] for x in items) or 1
+            story.append(Paragraph(titulo_p, style_kpi_label))
+            story.append(Spacer(1, 2 * mm))
+            story.append(BarrasH(ANCHO_UTIL, [{"etiqueta": x["nombre"], "valor": x["min"], "texto": fmt_minutos(x["min"]),
+                                               "nota": f"{x['min'] / tot_p * 100:.0f} %", "color": CAMP} for x in items], ancho_etq=110))
+            story.append(Spacer(1, 4 * mm))
+
+    for titulo, clave, ancho_etq, nota in (
+        ("Proveedores del período (por MP entregada)", "proveedores", 182, "Los nombres van abreviados en el gráfico (S.A.C., Coop.). El porcentaje es sobre la MP de los proveedores mostrados."),
+        ("Procedencias del período (por MP entregada)", "procedencias", 120, "El porcentaje es sobre la MP de las procedencias mostradas."),
+    ):
+        filas = d.get(clave) or []
+        if not filas:
+            continue
+        total = sum(x["kg"] for x in filas) or 1
+        story.append(Spacer(1, 8 * mm))
+        story.extend(seccion(titulo))
+        story.append(BarrasH(ANCHO_UTIL, [{
+            "etiqueta": corto_proveedor(x["nombre"]), "valor": x["kg"], "texto": fmt_kg(x["kg"]) + " kg",
+            "nota": f"{x['kg'] / total * 100:.0f} %", "color": FOREST_2,
+        } for x in filas], ancho_etq=ancho_etq))
+        story.append(Spacer(1, 1 * mm))
+        story.append(Paragraph(nota, style_footnote))
+
+    pie = "Resumen de producción"
+    doc.build(story, onFirstPage=lambda c, dd: header_footer(c, dd, pie), onLaterPages=lambda c, dd: header_footer(c, dd, pie))
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Excel de trazabilidad de una corrida
+# ---------------------------------------------------------------------------
+_VERDE = PatternFill("solid", fgColor="123524")
+_CLARO = PatternFill("solid", fgColor="E7EFE9")
+_GRIS = PatternFill("solid", fgColor="F3EDE0")
+_LINEA = Border(bottom=Side(style="thin", color="E4DBC7"))
+_KG = '#,##0'
+
+
+def _cabecera(ws, fila, titulos):
+    for j, t in enumerate(titulos, 1):
+        c = ws.cell(row=fila, column=j, value=t)
+        c.font, c.fill = Font(bold=True, color="FFFFFF"), _VERDE
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    ws.row_dimensions[fila].height = 30
+
+
+def generar_trazabilidad_xlsx(corrida: dict, lotes: list, tambores: list, mediciones=None, paradas=None) -> bytes:
+    """Excel de una corrida: de dónde vino la fruta (lote por lote) y qué salió (resumen y tambores), más la medición de
+    tanques y las paradas si la corrida las tiene."""
+    nombre = corrida.get("nombre") or corrida.get("hoja") or "Corrida"
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Trazabilidad"
+    ws["A1"] = f"Trazabilidad · {nombre}"
+    ws["A1"].font = Font(bold=True, size=15, color="123524")
+    ws["A2"] = (f"Campaña maracuyá · {fmt_fecha(corrida.get('fecha'))} · {corrida.get('tipo_proceso')}"
+                f"{' ' + corrida['variante'] if corrida.get('variante') else ''} · lote de producto terminado {corrida.get('codigo_lote_pt')}")
+    ws["A2"].font = Font(color="5B6459")
+
+    mp = _f(corrida.get("mp_kg"))
+    pt = _f(corrida.get("pt_kg"))
+    resumen = [
+        ("Materia prima procesada (kg)", mp, _KG), ("Producto terminado (kg)", pt, _KG),
+        ("Rendimiento", _f(corrida.get("rendimiento")), "0.00%"), ("Tambores", corrida.get("tambores"), "0"),
+        ("Peso neto del tambor (kg)", _f(corrida.get("peso_tambor_kg")), _KG), ("Volumen (litros)", _f(corrida.get("volumen_litros")), _KG),
+        ("Brix del tanque", _f(corrida.get("brix_tk")), "0.0"), ("Densidad (kg/L)", _f(corrida.get("densidad")), "0.000"),
+        ("Horas de pulpeado", _f(corrida.get("horas_pulpeado")), "0.0"), ("Semilla (kg)", _f(corrida.get("semilla_kg")), _KG),
+        ("Cáscara (kg)", _f(corrida.get("cascara_kg")), _KG),
+    ]
+    fila = 4
+    ws.cell(row=fila, column=1, value="Resumen de la corrida").font = Font(bold=True, size=12)
+    for etq, valor, fmt in resumen:
+        if valor is None:
+            continue
+        fila += 1
+        ws.cell(row=fila, column=1, value=etq).fill = _CLARO
+        c = ws.cell(row=fila, column=2, value=valor)
+        c.number_format = fmt
+        c.alignment = Alignment(horizontal="right")
+
+    fila += 2
+    ws.cell(row=fila, column=1, value=f"Lotes de fruta que entraron en la corrida ({len(lotes)})").font = Font(bold=True, size=12)
+    fila += 1
+    _cabecera(ws, fila, ["N.º", "Lote", "Proveedor", "Procedencia", "Distrito", "Fecha de ingreso", "Peso neto (kg)", "Mallas",
+                         "Descuento (kg)", "Peso con descuento (kg)", "Brix recepción", "Brix línea"])
+    primera = fila + 1
+    for i, l in enumerate(lotes, 1):
+        fila += 1
+        valores = [i, l["lote_numero"], l.get("proveedor"), l.get("procedencia"), l.get("distrito"),
+                   l.get("fecha_ingreso"), _f(l.get("peso_neto_kg")), l.get("mallas"), _f(l.get("kg_dscto")),
+                   _f(l.get("peso_con_dscto_kg")), _f(l.get("brix_recepcion")), _f(l.get("brix_linea"))]
+        for j, v in enumerate(valores, 1):
+            c = ws.cell(row=fila, column=j, value=v)
+            c.border = _LINEA
+            if j in (7, 9, 10):
+                c.number_format = _KG
+            elif j in (11, 12):
+                c.number_format = "0.00"
+            if i % 2 == 0:
+                c.fill = _GRIS
+    if lotes:
+        fila += 1
+        ws.cell(row=fila, column=3, value="Total").font = Font(bold=True)
+        for col in (7, 9, 10):
+            letra = get_column_letter(col)
+            c = ws.cell(row=fila, column=col, value=f"=SUM({letra}{primera}:{letra}{fila - 1})")
+            c.number_format, c.font = _KG, Font(bold=True)
+            c.border = Border(top=Side(style="thin", color="123524"))
+
+    for col, ancho in zip("ABCDEFGHIJKL", (34, 9, 40, 22, 20, 16, 15, 9, 15, 20, 13, 11)):
+        ws.column_dimensions[col].width = ancho
+    ws.freeze_panes = "A4"
+
+    wt = wb.create_sheet("Tambores")
+    wt["A1"] = f"Tambores de {nombre}"
+    wt["A1"].font = Font(bold=True, size=13, color="123524")
+    _cabecera(wt, 3, ["N.º", "Código del tambor", "Peso neto (kg)"])
+    nominal = _f(corrida.get("peso_tambor_kg"))
+    for i, t in enumerate(tambores, 4):
+        wt.cell(row=i, column=1, value=t["numero"])
+        wt.cell(row=i, column=2, value=t["codigo"])
+        c = wt.cell(row=i, column=3, value=_f(t.get("peso_kg")) if t.get("peso_kg") is not None else nominal)
+        c.number_format = _KG
+    for col, ancho in zip("ABC", (8, 30, 16)):
+        wt.column_dimensions[col].width = ancho
+    wt.freeze_panes = "A4"
+
+    if mediciones:
+        wm = wb.create_sheet("Tanques")
+        wm["A1"] = f"Medición de tanques de {nombre}"
+        wm["A1"].font = Font(bold=True, size=13, color="123524")
+        _cabecera(wm, 3, ["Tanque", "Litros", "Lotes", "Brix inicial", "Brix final", "Acidez", "pH", "Ratio"])
+        for i, m in enumerate(mediciones, 4):
+            for j, (v, fmt) in enumerate([(m.get("tanque"), None), (_f(m.get("litros")), _KG), (" · ".join(str(x) for x in m.get("lotes") or []) or None, None),
+                                          (_f(m.get("brix_inicial")), "0.00"), (_f(m.get("brix_final")), "0.00"), (_f(m.get("acidez")), "0.000"),
+                                          (_f(m.get("ph")), "0.00"), (_f(m.get("ratio")), "0.00")], 1):
+                c = wm.cell(row=i, column=j, value=v)
+                c.border = _LINEA
+                if fmt:
+                    c.number_format = fmt
+        for col, ancho in zip("ABCDEFGH", (12, 12, 34, 13, 13, 11, 8, 10)):
+            wm.column_dimensions[col].width = ancho
+        wm.freeze_panes = "A4"
+
+    if paradas:
+        wp = wb.create_sheet("Paradas")
+        wp["A1"] = f"Paradas de {nombre}"
+        wp["A1"].font = Font(bold=True, size=13, color="123524")
+        _cabecera(wp, 3, ["Inicio", "Fin", "Duración (min)", "Turno", "Área", "Tipo", "Equipo", "Falla", "Responsable", "Solución", "Recomendación"])
+        for i, p in enumerate(sorted(paradas, key=lambda p: p.get("hora_inicio") or datetime.min), 4):
+            valores = [p.get("hora_inicio"), p.get("hora_fin") or "En curso", p.get("duracion_minutos"), p.get("turno"), p.get("area_proceso"),
+                       p.get("tipo_parada"), p.get("equipo_afectado"), p.get("descripcion_falla"), p.get("responsable_solucion"),
+                       p.get("solucion_obs"), p.get("recomendacion")]
+            for j, v in enumerate(valores, 1):
+                c = wp.cell(row=i, column=j, value=v)
+                c.border = _LINEA
+                c.alignment = Alignment(vertical="top", wrap_text=j >= 8)
+                if j <= 2 and isinstance(v, datetime):
+                    c.number_format = "dd/mm/yyyy hh:mm"
+        for col, ancho in zip("ABCDEFGHIJK", (17, 17, 14, 9, 16, 18, 16, 46, 16, 40, 40)):
+            wp.column_dimensions[col].width = ancho
+        wp.freeze_panes = "A4"
+
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

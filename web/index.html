@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261128">
+<link rel="stylesheet" href="style.css?v=20261224">
 </head>
 <body>
 
@@ -110,6 +110,9 @@
 </div>
 
 <script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
+<script>Campanas.rotular("naranja", "Naranja");</script>
 <script>
 "use strict";
 
@@ -245,6 +248,8 @@ try {
   else if (estado.preset === "custom") estado.preset = "30d";
   if (g && (g.tipo === null || TIPOS.some((t) => t.id === g.tipo) || g.tipo === "Otro")) estado.tipo = g.tipo;
 } catch (e) { /* sin almacenamiento: se usan los valores por defecto */ }
+{ const c = Campanas.elegida("naranja");
+  if (c && Campanas.estado(c) !== "en_curso" && ["7d", "30d", "mes", "mes_ant"].includes(estado.preset)) estado.preset = "campana"; }
 function guardarEstado() { try { localStorage.setItem("dv_estado", JSON.stringify(estado)); } catch (e) { /* no pasa nada */ } }
 
 function rangoDelPreset() {
@@ -343,7 +348,7 @@ async function cargar() {
     if (r.desde) q.set("desde", r.desde);
     if (r.hasta) q.set("hasta", r.hasta);
     if (estado.vista === "produccion" && estado.tipo) q.set("tipo", estado.tipo);
-    const datos = await apiGet(`/api/dashboard/${estado.vista}?${q}`);
+    const datos = await apiGet(`/api/dashboard/${estado.vista}?${q}&${Campanas.consulta("naranja")}`);
     if (mi !== ticket) return;
     ultimoDato = datos;
     dibujar(datos);

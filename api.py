@@ -27,6 +27,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Response, Request
 from fastapi.responses import JSONResponse, RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
+from compresion import GZipSoloTexto
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -43,6 +44,8 @@ from reporte_trazabilidad import generar_trazabilidad_xlsx, generar_trazabilidad
 from reporte_paradas import generar_paradas_periodo_xlsx
 from subproductos import crear_router as crear_router_subproductos
 from repartir import crear_router as crear_router_repartir
+from maracuya import crear_router as crear_router_maracuya
+from campanas import crear_router as crear_router_campanas
 
 BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR / ".env")
@@ -288,22 +291,42 @@ def one(result):
 # ---------------------------------------------------------------------------
 # lotes
 # ---------------------------------------------------------------------------
+# Campaña elegida en pantalla (ver web/campanas.js): las pantallas mandan sus fechas (camp_desde / camp_hasta, ambas opcionales) y
+# aquí solo se leen los datos de esa campaña. Sin fechas todo sigue como siempre.
+def _ventana_campana(camp_desde: Optional[str], camp_hasta: Optional[str]):
+    try:
+        d = datetime.strptime(camp_desde, "%Y-%m-%d").date() if camp_desde else None
+        h = datetime.strptime(camp_hasta, "%Y-%m-%d").date() if camp_hasta else None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Fechas de campaña no válidas. Utilice el formato AAAA-MM-DD.")
+    return d, h
+
+
+def _sql_campana(columna: str) -> str:
+    """Condición «la fecha cae dentro de la campaña» (usa los parámetros :cd y :ch; vacíos = sin límite)."""
+    return (f"{columna} >= COALESCE(CAST(:cd AS date), DATE '0001-01-01') "
+            f"AND {columna} < COALESCE(CAST(:ch AS date) + 1, DATE '9999-12-31')")
+
+
 @app.get("/api/lotes")
-def listar_lotes(q: Optional[str] = None):
+def listar_lotes(q: Optional[str] = None, camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None):
+    cd, ch = _ventana_campana(camp_desde, camp_hasta)
+    # de otra campaña solo se ven los lotes que todavía tienen saldo en planta
+    de_la_campana = f"(({_sql_campana('fecha_ingreso')}) OR kg_saldo > 0.01)" if (cd or ch) else "TRUE"
     with engine.connect() as conn:
         if q:
             result = conn.execute(
                 text(
                     """
                     SELECT * FROM v_saldo_lotes
-                    WHERE CAST(numero AS TEXT) ILIKE :q OR proveedor ILIKE :q OR procedencia ILIKE :q
+                    WHERE (CAST(numero AS TEXT) ILIKE :q OR proveedor ILIKE :q OR procedencia ILIKE :q) AND """ + de_la_campana + """
                     ORDER BY numero DESC
                     """
                 ),
-                {"q": f"%{q}%"},
+                {"q": f"%{q}%", "cd": cd, "ch": ch},
             )
         else:
-            result = conn.execute(text("SELECT * FROM v_saldo_lotes ORDER BY numero DESC"))
+            result = conn.execute(text(f"SELECT * FROM v_saldo_lotes WHERE {de_la_campana} ORDER BY numero DESC"), {"cd": cd, "ch": ch})
         return rows(result)
 
 
@@ -946,7 +969,11 @@ _SQL_KG_REPROCESO = (
 
 
 @app.get("/api/corridas")
-def listar_corridas(abiertas: bool = False):
+def listar_corridas(abiertas: bool = False, camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None):
+    cd, ch = _ventana_campana(camp_desde, camp_hasta)
+    # las corridas todavía abiertas se ven siempre; las demás, solo si son de la campaña elegida
+    donde = f" WHERE (v.fecha_final IS NULL OR ({_sql_campana('v.fecha_inicio')})) " if (cd or ch) else ""
+    par = {"cd": cd, "ch": ch}
     # la lista sale siempre por fecha de inicio; `posicion` es el lugar que el usuario le dio a mano (NULL = sin elegir)
     con_orden = not abiertas and _asegurar_orden_corridas()
     with engine.connect() as conn:
@@ -961,12 +988,12 @@ def listar_corridas(abiertas: bool = False):
             result = conn.execute(
                 text(
                     "SELECT v.*, o.posicion, COALESCE(rp.kg, 0) AS kg_reproceso FROM v_cuadre_corridas v "
-                    "LEFT JOIN corridas_orden o ON o.corrida_id = v.id " + _SQL_KG_REPROCESO + " ORDER BY v.fecha_inicio DESC, v.id DESC"
-                )
+                    "LEFT JOIN corridas_orden o ON o.corrida_id = v.id " + _SQL_KG_REPROCESO + donde + " ORDER BY v.fecha_inicio DESC, v.id DESC"
+                ), par
             )
         else:
             result = conn.execute(
-                text("SELECT v.*, COALESCE(rp.kg, 0) AS kg_reproceso FROM v_cuadre_corridas v " + _SQL_KG_REPROCESO + " ORDER BY v.fecha_inicio DESC, v.id DESC")
+                text("SELECT v.*, COALESCE(rp.kg, 0) AS kg_reproceso FROM v_cuadre_corridas v " + _SQL_KG_REPROCESO + donde + " ORDER BY v.fecha_inicio DESC, v.id DESC"), par
             )
         return rows(result)
 
@@ -1526,11 +1553,14 @@ def reporte_periodo_pdf(desde: str, hasta: str):
     )
 
 
-def _periodo_dashboard(desde: Optional[str], hasta: Optional[str], primera, hoy):
-    """Lee el período pedido (AAAA-MM-DD). Sin fechas: desde la primera corrida de la campaña hasta hoy."""
+def _periodo_dashboard(desde: Optional[str], hasta: Optional[str], primera, hoy, tope=None):
+    """Lee el período pedido (AAAA-MM-DD). Sin fechas: desde la primera corrida de la campaña hasta hoy (o hasta el último día de la
+    campaña, `tope`, si ya terminó)."""
     try:
         d = datetime.strptime(desde, "%Y-%m-%d").date() if desde else (primera or hoy)
-        h = datetime.strptime(hasta, "%Y-%m-%d").date() if hasta else hoy
+        h = datetime.strptime(hasta, "%Y-%m-%d").date() if hasta else (min(hoy, tope) if tope else hoy)
+        if not desde and d > h:
+            d = h
     except ValueError:
         raise HTTPException(status_code=400, detail="Fechas no válidas. Utilice el formato AAAA-MM-DD.")
     if d > h:
@@ -1541,81 +1571,85 @@ def _periodo_dashboard(desde: Optional[str], hasta: Optional[str], primera, hoy)
 
 
 @app.get("/api/dashboard/produccion")
-def dashboard_produccion(desde: Optional[str] = None, hasta: Optional[str] = None, tipo: Optional[str] = None):
+def dashboard_produccion(desde: Optional[str] = None, hasta: Optional[str] = None, tipo: Optional[str] = None,
+                         camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None):
     """Panel de producción ya agregado (totales, series, comparación con el período anterior). Ver dashboard.py."""
     if tipo is not None and tipo not in (*dashboard.TIPOS, dashboard.OTRO):
         raise HTTPException(status_code=400, detail="Tipo de proceso no válido.")
     hoy = ahora_peru().date()
+    cd, ch = _ventana_campana(camp_desde, camp_hasta)
+    camp = {"cd": cd, "ch": ch}
     with engine.connect() as conn:
-        lim = conn.execute(text("SELECT MIN(fecha_inicio) AS p, MAX(fecha_inicio) AS u FROM corridas")).fetchone()
+        lim = conn.execute(text(f"SELECT MIN(fecha_inicio) AS p, MAX(fecha_inicio) AS u FROM corridas WHERE {_sql_campana('fecha_inicio')}"), camp).fetchone()
         primera = lim.p.date() if lim and lim.p else None
         ultima = lim.u.date() if lim and lim.u else None
-        d, h = _periodo_dashboard(desde, hasta, primera, hoy)
+        d, h = _periodo_dashboard(desde, hasta, primera, hoy, ch)
         ant_d, _ = dashboard.ventana_anterior(d, h)
         p = {"d": ant_d, "h": h + timedelta(days=1), "d_act": d}
         corridas = rows(conn.execute(text(
-            """
+            f"""
             SELECT v.*, c.rendimiento,
                    -- MP de fruta: sin los lotes derivados (producto PRE CC o reproceso que vuelve a entrar), para no contar dos veces la misma fruta
                    COALESCE((SELECT SUM(a.kg_asignados) FROM asignaciones a WHERE a.corrida_id = v.id AND a.lote_numero >= 0), 0) AS mp_fruta_kg
             FROM v_cuadre_corridas v JOIN corridas c ON c.id = v.id
-            WHERE v.fecha_inicio >= :d AND v.fecha_inicio < :h
+            WHERE v.fecha_inicio >= :d AND v.fecha_inicio < :h AND {_sql_campana('v.fecha_inicio')}
             """
-        ), {"d": p["d"], "h": p["h"]}))
+        ), {"d": p["d"], "h": p["h"], **camp}))
         productos = rows(conn.execute(text(
-            """
+            f"""
             SELECT p.corrida_id, p.tipo, p.pt_kg, p.volumen_litros, p.cuenta_como_pt
             FROM corrida_productos p JOIN corridas c ON c.id = p.corrida_id
-            WHERE c.fecha_inicio >= :d AND c.fecha_inicio < :h
+            WHERE c.fecha_inicio >= :d AND c.fecha_inicio < :h AND {_sql_campana('c.fecha_inicio')}
             """
-        ), {"d": p["d"], "h": p["h"]}))
+        ), {"d": p["d"], "h": p["h"], **camp}))
         paradas = rows(conn.execute(text(
-            """
+            f"""
             SELECT p.corrida_id, p.hora_inicio, p.hora_fin, p.area_proceso, p.tipo_parada
             FROM paradas p JOIN corridas c ON c.id = p.corrida_id
-            WHERE c.fecha_inicio >= :d AND c.fecha_inicio < :h
+            WHERE c.fecha_inicio >= :d AND c.fecha_inicio < :h AND {_sql_campana('c.fecha_inicio')}
             """
-        ), {"d": p["d"], "h": p["h"]}))
+        ), {"d": p["d"], "h": p["h"], **camp}))
         proveedores = rows(conn.execute(text(
-            """
+            f"""
             SELECT a.corrida_id, l.proveedor, SUM(a.kg_asignados) AS kg
             FROM asignaciones a
             JOIN corridas c ON c.id = a.corrida_id
             JOIN lotes l ON l.numero = a.lote_numero
-            WHERE c.fecha_inicio >= :d AND c.fecha_inicio < :h AND a.kg_asignados IS NOT NULL
+            WHERE c.fecha_inicio >= :d AND c.fecha_inicio < :h AND {_sql_campana('c.fecha_inicio')} AND a.kg_asignados IS NOT NULL
               AND a.lote_numero >= 0  -- "MP entregada": un lote derivado es el mismo kg reprocesado, no una entrega nueva
             GROUP BY a.corrida_id, l.proveedor
             """
-        ), {"d": p["d_act"], "h": p["h"]}))
+        ), {"d": p["d_act"], "h": p["h"], **camp}))
         # todas las corridas anteriores al período: de ellas sale la «última corrida del mismo tipo» para comparar el rendimiento
         corridas_previas = rows(conn.execute(text(
-            """
+            f"""
             SELECT v.id, v.nombre, v.fecha_inicio, v.fecha_final, v.mp_kg_objetivo, v.kg_asignados_total, c.tipo_proceso, c.rendimiento,
                    COALESCE((SELECT SUM(a.kg_asignados) FROM asignaciones a WHERE a.corrida_id = v.id AND a.lote_numero >= 0), 0) AS mp_fruta_kg
             FROM v_cuadre_corridas v JOIN corridas c ON c.id = v.id
-            WHERE v.fecha_inicio < :d_act
+            WHERE v.fecha_inicio < :d_act AND {_sql_campana('v.fecha_inicio')}
             """
-        ), {"d_act": d}))
+        ), {"d_act": d, **camp}))
         productos_previos = rows(conn.execute(text(
-            """
+            f"""
             SELECT p.corrida_id, p.tipo, p.pt_kg, p.volumen_litros, p.cuenta_como_pt
             FROM corrida_productos p JOIN corridas c ON c.id = p.corrida_id
-            WHERE c.fecha_inicio < :d_act
+            WHERE c.fecha_inicio < :d_act AND {_sql_campana('c.fecha_inicio')}
             """
-        ), {"d_act": d}))
+        ), {"d_act": d, **camp}))
     limites = {"primera": primera.isoformat() if primera else None, "ultima": ultima.isoformat() if ultima else None, "hoy": hoy.isoformat()}
     return dashboard.armar_produccion(corridas, productos, paradas, proveedores, d, h, tipo, limites, corridas_previas, productos_previos)
 
 
 @app.get("/api/dashboard/stock")
-def dashboard_stock(desde: Optional[str] = None, hasta: Optional[str] = None):
+def dashboard_stock(desde: Optional[str] = None, hasta: Optional[str] = None, camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None):
     """Panel de stock y lotes: lo que hay en planta hoy + la MP recibida del período con su calidad. Ver dashboard.py."""
     hoy = ahora_peru().date()
+    cd, ch = _ventana_campana(camp_desde, camp_hasta)
     with engine.connect() as conn:
-        lim = conn.execute(text("SELECT MIN(fecha_ingreso) AS p, MAX(fecha_ingreso) AS u FROM lotes WHERE numero >= 0")).fetchone()
+        lim = conn.execute(text(f"SELECT MIN(fecha_ingreso) AS p, MAX(fecha_ingreso) AS u FROM lotes WHERE numero >= 0 AND {_sql_campana('fecha_ingreso')}"), {"cd": cd, "ch": ch}).fetchone()
         primera = lim.p if lim and lim.p else None
         ultima = lim.u if lim and lim.u else None
-        d, h = _periodo_dashboard(desde, hasta, primera, hoy)
+        d, h = _periodo_dashboard(desde, hasta, primera, hoy, ch)
         lotes = rows(conn.execute(text("SELECT * FROM v_saldo_lotes WHERE numero >= 0")))
     limites = {"primera": primera.isoformat() if primera else None, "ultima": ultima.isoformat() if ultima else None, "hoy": hoy.isoformat()}
     return dashboard.armar_stock(lotes, d, h, hoy, limites)
@@ -2987,6 +3021,12 @@ def exportar_paradas_periodo_xlsx(desde: str, hasta: str):
 # subproductos (emulsión y aceite) - endpoints en subproductos.py
 app.include_router(crear_router_subproductos(engine))
 
+# campaña maracuyá (trazabilidad fruta -> corrida -> producto terminado -> despacho) - endpoints en maracuya.py
+app.include_router(crear_router_maracuya(engine))
+
+# campañas de cada fruta (fecha de inicio y de fin; se abren y se finalizan desde el tablero) - endpoints en campanas.py
+app.include_router(crear_router_campanas(engine))
+
 # reparto de lotes entre corridas en paralelo - endpoints en repartir.py
 app.include_router(crear_router_repartir(engine, _sync_lote_derivado_pre_cc, _ordenar_corridas_del_reparto))
 
@@ -3068,6 +3108,12 @@ class _ReintentoLecturas:
 
 
 app.add_middleware(_ReintentoLecturas)
+
+# Comprime las páginas, estilos, scripts y JSON (el JSON de los dashboards o de la lista de lotes baja a una décima parte): el panel
+# se abre con conexiones lentas, a veces por el enlace público. Va al final para quedar como capa más externa. NO comprime las
+# peticiones con Range, las respuestas parciales, las descargas ni los binarios (ver compresion.py: comprimir un Range deja la
+# página ilegible en el navegador que reanuda una descarga cortada).
+app.add_middleware(GZipSoloTexto, minimum_size=1024, compresslevel=5)
 
 
 @app.exception_handler(StarletteHTTPException)

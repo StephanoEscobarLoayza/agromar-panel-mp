@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboards de maracuyá · Agromar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="style.css?v=20261224">
+<link rel="stylesheet" href="maracuya.css?v=20261223">
+</head>
+<body class="camp-my" data-campana="maracuya">
+
+<div class="hero">
+  <div class="wrap hero-inner">
+    <div class="mark-row">
+      <div>
+        <div class="mark"><span class="agro">agro</span><span class="dot"></span><span class="mar">mar</span></div>
+        <div class="mark-sub">Industrial</div>
+      </div>
+      <nav class="tabs">
+        <button type="button" class="nav-dropdown-btn active" data-menu="menuRegistro">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2.3" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="2.3" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/></svg>
+          Registro
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuCalidad">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M7 2.5h4M7.5 2.5v4.2L4 13.5a1.3 1.3 0 0 0 1.15 1.9h7.7A1.3 1.3 0 0 0 14 13.5l-3.5-6.8V2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Calidad
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuParadas">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Paradas
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </nav>
+    </div>
+    <p class="hero-eyebrow">Panel de cuadre — campaña maracuyá</p>
+    <h1 class="hero-title">Dashboards</h1>
+    <p class="hero-sub">Producción y fruta recibida de la campaña: elija el período y el tipo de proceso.</p>
+  </div>
+  <div class="wave">
+    <svg viewBox="0 0 1080 90" preserveAspectRatio="none"><path d="M0,40 C 220,90 420,0 620,30 C 820,60 960,10 1080,35 L1080,90 L0,90 Z" fill="var(--bg)"/></svg>
+  </div>
+</div>
+
+<div class="wrap dv" style="margin-top:-36px;position:relative;z-index:2">
+  <div class="dv-filtros" id="filtros">
+    <div class="dv-fila">
+      <span class="dv-fila-etq">Período</span>
+      <div class="dv-chips" id="gPeriodo" role="group" aria-label="Período"></div>
+    </div>
+    <div class="dv-custom" id="custom" hidden>
+      <label>Desde<input type="date" id="fDesde"></label>
+      <label>Hasta<input type="date" id="fHasta"></label>
+      <button type="button" class="dv-btn primario" id="bAplicar">Aplicar</button>
+    </div>
+    <div class="dv-fila">
+      <span class="dv-fila-etq">Tipo de proceso</span>
+      <div class="dv-chips" id="gTipos" role="group" aria-label="Tipo de proceso"></div>
+    </div>
+    <div class="dv-meta">
+      <span id="metaPeriodo"></span>
+      <span id="metaComparacion"></span>
+      <span id="metaHora"></span>
+      <button type="button" class="dv-btn" id="bActualizar">Actualizar</button>
+    </div>
+  </div>
+
+  <div class="dv-contenido" id="contenido" aria-live="polite"><div class="empty">Cargando…</div></div>
+
+  <div class="foot">
+    <div class="foot-rule"></div>
+    <div class="foot-line">Del campo a planta, cuadrado al kilo.</div>
+    <div class="foot-year">Campaña Maracuyá · 2026</div>
+  </div>
+</div>
+
+<div class="nav-dropdown-menu" id="menuRegistro" hidden>
+  <a href="tablero.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2" y="3" width="14" height="9.5" rx="1.3" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 15.5h5M9 12.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Tablero</a>
+  <a href="maracuya.html" class="active"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M3.5 14V9.5M9 14V4M14.5 14V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Dashboards</a>
+  <a href="maracuya-corridas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2 10h2.8l1.8-5.5L9.4 13l1.6-6.5H16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Corridas</a>
+  <a href="maracuya-registrar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 3v12M3 9h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Registrar lotes</a>
+  <a href="maracuya-lotes.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2.5 6.2 9 3l6.5 3.2v6.6L9 16l-6.5-3.2V6.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.5 6.2 9 9.4l6.5-3.2M9 9.4V16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Lotes</a>
+  <a href="maracuya-trazabilidad.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="7.8" cy="7.8" r="4.8" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 11.5L15.5 15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Trazabilidad de lote</a>
+  <a href="maracuya-sincronizar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M14.5 5.2A6 6 0 0 0 4 8.3M3.5 12.8A6 6 0 0 0 14 9.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14.5 2.2v3.3h-3.3M3.5 15.8v-3.3h3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Sincronizar</a>
+</div>
+<div class="nav-dropdown-menu" id="menuCalidad" hidden>
+  <a href="maracuya-mediciones.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 2.5v4M6 3.2l1 3.6M12 3.2l-1 3.6M6 6.5h6l1.3 8a1.5 1.5 0 0 1-1.5 1.8H6.2A1.5 1.5 0 0 1 4.7 14.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Medición de tanques</a>
+</div>
+<div class="nav-dropdown-menu" id="menuParadas" hidden>
+  <a href="maracuya-paradas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Registrar paradas</a>
+</div>
+
+<script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
+<script src="dv-comun.js?v=20261212"></script>
+<script>
+"use strict";
+Campanas.rotular("maracuya", "Maracuyá");
+(function () {
+const { dvConfig, colorTipo, el, fmtPct, fmtDia, fmtRango, aIso, sumarDias, parteIso, tituloBloque, tipFila, iniciarTip,
+  etiquetasDeComparacion, delta, chipDelta, sparkline, tarjeta, panel, panelConTabla, leyenda, vacio, dibujarColumnas,
+  barrasHorizontales, tablaOrdenable, fmtMin } = DV;
+
+// Dashboards de la campaña maracuyá. El servidor entrega los números ya agregados (/api/maracuya/dashboard); aquí solo se
+// dibujan. Todo el texto que viene de la base se inserta con textContent (nunca como HTML).
+iniciarTip();
+dvConfig.tipos = [
+  { id: "JSA", color: "var(--series-1)" },
+  { id: "JCC", color: "var(--series-2)" },
+  { id: "JSC", color: "var(--series-3)" },
+];
+const TIPOS = dvConfig.tipos;
+
+const PRESETS = [
+  { id: "7d", etq: "7 días" }, { id: "30d", etq: "30 días" }, { id: "mes", etq: "Este mes" },
+  { id: "mes_ant", etq: "Mes anterior" }, { id: "campana", etq: "Campaña" }, { id: "custom", etq: "Personalizado" },
+];
+const CLAVE = "dv_my_estado";
+const estado = { preset: "campana", desde: null, hasta: null, tipo: null };
+try {
+  const g = JSON.parse(localStorage.getItem(CLAVE) || "null");
+  if (g && PRESETS.some((p) => p.id === g.preset)) estado.preset = g.preset;
+  if (g && g.preset === "custom" && /^\d{4}-\d{2}-\d{2}$/.test(g.desde || "") && /^\d{4}-\d{2}-\d{2}$/.test(g.hasta || "")) { estado.desde = g.desde; estado.hasta = g.hasta; }
+  else if (estado.preset === "custom") estado.preset = "campana";
+  if (g && (g.tipo === null || TIPOS.some((t) => t.id === g.tipo))) estado.tipo = g.tipo;
+} catch (e) { /* sin almacenamiento: valores por defecto */ }
+const guardarEstado = () => { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); } catch (e) { /* no pasa nada */ } };
+
+function rangoDelPreset() {
+  const hoy = ahoraLocal().slice(0, 10);
+  switch (estado.preset) {
+    case "7d": return { desde: sumarDias(hoy, -6), hasta: hoy };
+    case "30d": return { desde: sumarDias(hoy, -29), hasta: hoy };
+    case "mes": return { desde: hoy.slice(0, 8) + "01", hasta: hoy };
+    case "mes_ant": { const [a, m] = parteIso(hoy); return { desde: aIso(new Date(a, m - 2, 1)), hasta: aIso(new Date(a, m - 1, 0)) }; }
+    case "campana": return {};          // sin fechas: el servidor toma de la primera a la última corrida de la campaña
+    default: return { desde: estado.desde, hasta: estado.hasta };
+  }
+}
+
+const contenido = document.getElementById("contenido");
+const metaPeriodo = document.getElementById("metaPeriodo");
+const metaComp = document.getElementById("metaComparacion");
+const metaHora = document.getElementById("metaHora");
+let ticket = 0, dibujables = [], ultimoDato = null;
+
+function pintarFiltros() {
+  document.getElementById("gPeriodo").replaceChildren(...PRESETS.map((p) => el("button", {
+    type: "button", class: "dv-chip", "aria-pressed": String(p.id === estado.preset), onclick: () => elegirPreset(p.id),
+  }, p.etq)));
+  const opciones = [{ id: null, etq: "Todos" }, ...TIPOS.map((t) => ({ id: t.id, etq: t.id, color: t.color }))];
+  document.getElementById("gTipos").replaceChildren(...opciones.map((o) => el("button", {
+    type: "button", class: "dv-chip", "aria-pressed": String(o.id === estado.tipo), onclick: () => elegirTipo(o.id),
+  }, o.color ? el("span", { class: "dv-punto", style: `background:${o.color}` }) : null, o.etq)));
+  document.getElementById("custom").hidden = estado.preset !== "custom";
+  if (estado.preset === "custom") {
+    document.getElementById("fDesde").value = estado.desde || "";
+    document.getElementById("fHasta").value = estado.hasta || "";
+  }
+}
+function elegirPreset(id) {
+  estado.preset = id;
+  if (id === "custom") {
+    const r = ultimoDato ? { desde: ultimoDato.periodo.desde, hasta: ultimoDato.periodo.hasta } : {};
+    estado.desde = estado.desde || r.desde || null;
+    estado.hasta = estado.hasta || r.hasta || null;
+    pintarFiltros();
+    return;
+  }
+  guardarEstado(); pintarFiltros(); cargar();
+}
+function elegirTipo(id) {
+  estado.tipo = estado.tipo === id ? null : id;        // volver a tocar el mismo tipo quita el filtro
+  guardarEstado(); pintarFiltros(); cargar();
+}
+document.getElementById("bAplicar").addEventListener("click", () => {
+  const d = document.getElementById("fDesde").value, h = document.getElementById("fHasta").value;
+  if (!d || !h) { avisar("Elija las dos fechas: desde y hasta."); return; }
+  if (d > h) { avisar("La fecha «desde» no puede ser posterior a «hasta»."); return; }
+  estado.desde = d; estado.hasta = h;
+  guardarEstado(); cargar();
+});
+document.getElementById("bActualizar").addEventListener("click", () => cargar());
+
+async function cargar() {
+  const mi = ++ticket;
+  contenido.classList.add("dv-cargando");
+  metaHora.textContent = "Actualizando…";
+  try {
+    const q = new URLSearchParams();
+    const r = rangoDelPreset();
+    if (r.desde) q.set("desde", r.desde);
+    if (r.hasta) q.set("hasta", r.hasta);
+    if (estado.tipo) q.set("tipo", estado.tipo);
+    const camp = Campanas.consulta("maracuya");                       // solo las corridas de la campaña elegida
+    const datos = await apiGet(`/api/maracuya/dashboard?${q}${camp ? "&" + camp : ""}`);
+    if (mi !== ticket) return;
+    ultimoDato = datos;
+    dibujar(datos);
+    metaHora.textContent = "Actualizado a las " + new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" });
+  } catch (e) {
+    if (mi !== ticket) return;
+    metaHora.textContent = "";
+    if (ultimoDato) avisar(e.message);
+    else contenido.replaceChildren(el("div", { class: "dv-error" }, el("div", { class: "msg bad", style: "margin:0" }, e.message), el("button", { type: "button", class: "dv-btn primario", onclick: () => cargar() }, "Reintentar")));
+  } finally {
+    if (mi === ticket) contenido.classList.remove("dv-cargando");
+  }
+}
+
+const refTexto = (dias) => (dias === 7 ? "la semana anterior" : dias === 1 ? "el día anterior" : `los ${dias} días anteriores`);
+function dibujar(d) {
+  metaPeriodo.replaceChildren("Período: ", el("strong", null, fmtRango(d.periodo.desde, d.periodo.hasta)), ` · ${d.periodo.dias} ${d.periodo.dias === 1 ? "día" : "días"}`);
+  etiquetasDeComparacion(d.periodo.dias);
+  metaComp.textContent = d.anterior ? `Comparado con ${refTexto(d.periodo.dias)} (${fmtRango(d.anterior.desde, d.anterior.hasta)})` : "Sin datos anteriores para comparar";
+  const pendientes = [];
+  contenido.replaceChildren(...vistaProduccion(d, pendientes));
+  dibujables = pendientes;
+  dibujables.forEach((p) => p());
+}
+let temporizador = null;
+window.addEventListener("resize", () => { clearTimeout(temporizador); temporizador = setTimeout(() => dibujables.forEach((p) => p()), 150); });
+
+const enlaceCorrida = (r) => `maracuya-trazabilidad.html?q=${encodeURIComponent(r.codigo)}`;
+
+function vistaProduccion(d, pend) {
+  const k = d.kpis, a = d.kpis_anterior, comp = d.anterior ? fmtRango(d.anterior.desde, d.anterior.hasta) : null;
+  const tipoAct = estado.tipo;
+  if (k.corridas === 0) {
+    return [panel("Sin corridas en este período", null, vacio(tipoAct
+      ? `No hay corridas de tipo ${tipoAct} entre ${fmtRango(d.periodo.desde, d.periodo.hasta)}. Pruebe con otro período o quite el filtro de tipo.`
+      : `No hay corridas entre ${fmtRango(d.periodo.desde, d.periodo.hasta)}. Pruebe con «Campaña» para ver todo lo registrado.`))];
+  }
+  const porBloque = d.serie;
+
+  const kpis = el("div", { class: "dv-kpis" },
+    tarjeta({ etiqueta: "MP procesada", valor: fmtKg(k.mp_kg), unidad: "kg", delta: a ? delta(k.mp_kg, a.mp_kg, "alto", "%") : null, comparado: comp,
+      nota: tipoAct ? `Solo ${tipoAct}` : null, spark: sparkline(porBloque.map((b) => b.mp_kg)) }),
+    tarjeta({ etiqueta: "Corridas", valor: fmtInt(k.corridas), delta: a ? delta(k.corridas, a.corridas, "alto", "%") : null, comparado: comp,
+      nota: tipoAct ? `Solo ${tipoAct}` : `${d.por_tipo.length} ${d.por_tipo.length === 1 ? "tipo" : "tipos"} de proceso` }),
+    tarjeta({ etiqueta: "Promedio por corrida", valor: fmtKg(k.promedio_kg), unidad: "kg", delta: a ? delta(k.promedio_kg, a.promedio_kg, "alto", "%") : null, comparado: comp,
+      spark: sparkline(porBloque.map((b) => (b.corridas ? b.mp_kg / b.corridas : null))) }),
+    tarjeta({ etiqueta: "Producto terminado", valor: fmtKg(k.pt_kg), unidad: "kg", delta: a && a.pt_kg ? delta(k.pt_kg, a.pt_kg, "alto", "%") : null, comparado: comp,
+      nota: `${fmtInt(k.tambores)} ${k.tambores === 1 ? "tambor" : "tambores"}` + (k.con_pt === k.corridas ? "" : ` · ${k.con_pt} de ${k.corridas} corridas tienen producto terminado registrado`) }),
+    tarjeta({ etiqueta: "Rendimiento", valor: k.rend === null ? "—" : fmtPct(k.rend, 2), delta: a && a.rend !== null ? delta(k.rend, a.rend, "alto", "pp") : null, comparado: comp,
+      nota: "Según la MP de cada corrida" }),
+    ...(k.min_parado === undefined ? [] : [tarjeta({ etiqueta: "Tiempo parado", valor: fmtMin(k.min_parado), delta: a ? delta(k.min_parado, a.min_parado, "bajo", "%") : null, comparado: comp,
+      nota: k.n_paradas ? `${k.n_paradas} ${k.n_paradas === 1 ? "parada" : "paradas"}` + (k.min_parado_suma - k.min_parado >= 1 ? ` · ${fmtMin(k.min_parado_suma)} contando cada corrida por separado` : "") : "Sin paradas registradas" })]));
+
+  // --- MP en el tiempo (columnas apiladas por tipo)
+  const tiposVistos = [...new Set(porBloque.flatMap((b) => Object.keys(b.por_tipo)))];
+  const orden = [...TIPOS.map((t) => t.id), "Otro"].filter((t) => tiposVistos.includes(t));
+  const buckets = porBloque.map((b) => ({
+    clave: b.clave, hasta: b.hasta, total: b.mp_kg,
+    partes: orden.map((t) => ({ id: t, nombre: t, color: colorTipo(t), valor: b.por_tipo[t] || 0 })),
+    extra: [["Corridas", String(b.corridas)]],
+  }));
+  const gran = d.periodo.gran === "dia" ? "día" : d.periodo.gran === "semana" ? "semana" : "mes";
+  const tiempo = panelConTabla("MP procesada en el tiempo", `Kg por ${gran}, según la fecha de la corrida · toque un color para filtrar por tipo`,
+    (cont) => {
+      dibujarColumnas(cont, buckets, { gran: d.periodo.gran, textoValor: (v) => fmtKg(v) + " kg", alElegir: elegirTipo, aria: `MP procesada por ${gran}, ${fmtKg(k.mp_kg)} kg en total` });
+      cont.append(leyenda(orden, tipoAct, elegirTipo));
+    },
+    { cols: ["Período", ...orden, "Total (kg)", "Corridas"],
+      filas: porBloque.map((b) => [tituloBloque(b, d.periodo.gran), ...orden.map((t) => (b.por_tipo[t] ? fmtKg(b.por_tipo[t]) : "—")), fmtKg(b.mp_kg), String(b.corridas)]) }, pend);
+
+  // --- MP por tipo (el desglose ignora el filtro: la barra elegida se resalta entre las demás)
+  const totalMp = d.total_periodo.mp_kg || 1;          // todos los tipos, sumado sin redondear antes (así coincide con la tarjeta «MP procesada»)
+  const totCorridas = d.total_periodo.corridas;
+  const porTipo = panelConTabla("MP por tipo de proceso", "Entre paréntesis, las corridas de cada tipo · toque una barra para filtrar todo el tablero",
+    (cont) => cont.replaceChildren(barrasHorizontales(d.por_tipo.map((t) => ({
+      id: t.tipo, etiqueta: t.tipo, sub: `(${t.corridas})`, valor: t.mp_kg, color: colorTipo(t.tipo),
+      texto: fmtKg(t.mp_kg) + " kg", nota: Math.round((t.mp_kg / totalMp) * 100) + " %", activo: t.tipo === tipoAct, apagado: !!tipoAct && t.tipo !== tipoAct,
+      tip: () => {
+        const c = el("div");
+        c.append(el("div", { class: "dv-tip-tit" }, t.tipo), tipFila(null, "MP procesada", fmtKg(t.mp_kg) + " kg"), tipFila(null, "Corridas", String(t.corridas)),
+          tipFila(null, "Promedio por corrida", fmtKg(t.promedio_kg) + " kg"), tipFila(null, "Rendimiento", fmtPct(t.rend)));
+        return c;
+      },
+    })), { alElegir: elegirTipo })),
+    { cols: ["Tipo", "Corridas", "MP (kg)", "Prom. (kg)", "% de la MP"],
+      filas: [...d.por_tipo.map((t) => [t.tipo, String(t.corridas), fmtKg(t.mp_kg), fmtKg(t.promedio_kg), Math.round((t.mp_kg / totalMp) * 100) + " %"]),
+        ...(d.por_tipo.length ? [[el("strong", null, "Total"), el("strong", null, String(totCorridas)), el("strong", null, fmtKg(totalMp)), "", el("strong", null, "100 %")]] : [])] },
+    pend,
+    d.por_tipo.length ? el("div", { style: "display:flex;justify-content:space-between;align-items:baseline;gap:6px 16px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-2)" },
+      el("span", null, `Total del período (todos los tipos) · ${totCorridas} ${totCorridas === 1 ? "corrida" : "corridas"}`),
+      el("strong", { style: "color:var(--text);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap" }, fmtKg(totalMp) + " kg")) : null);
+
+  // --- rendimiento por tipo (producto terminado ÷ MP, ponderado por MP)
+  const rend = panel("Rendimiento por tipo",
+    "Producto terminado dividido entre la MP, según la MP de cada corrida. La flecha compara con la última corrida anterior del mismo tipo; cada tipo tiene su propio rango.",
+    el("div", { class: "dv-rend" }, d.por_tipo.map((t) => {
+      const dl = delta(t.rend, t.rend_anterior, "alto", "pp", "la corrida anterior");
+      const fila = el("div", { class: "dv-rend-fila" + (tipoAct && t.tipo !== tipoAct ? " apagado" : ""), role: "button", tabindex: "0", "aria-pressed": String(t.tipo === tipoAct), "aria-label": `${t.tipo}: rendimiento ${fmtPct(t.rend)}` },
+        el("div", { class: "dv-rend-nom" }, el("span", { class: "dv-punto", style: `background:${colorTipo(t.tipo)}` }),
+          el("div", null, t.tipo, el("small", null, (t.n_rend ? (t.n_rend === t.corridas ? `Calculado con ${t.corridas} ${t.corridas === 1 ? "corrida" : "corridas"}` : `Calculado con ${t.n_rend} de ${t.corridas} corridas (las demás no tienen producto terminado)`) : "Sin producto terminado registrado") + (dl && t.corrida_anterior ? ` · vs ${t.corrida_anterior.nombre}` : ""))))
+        , el("div", null, chipDelta(dl)),
+        el("div", { class: "dv-rend-val" + (t.rend === null ? " sin" : "") }, t.rend === null ? "—" : fmtPct(t.rend, 2)));
+      fila.addEventListener("click", () => elegirTipo(t.tipo));
+      fila.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); elegirTipo(t.tipo); } });
+      return fila;
+    })));
+
+  // --- proveedores y procedencias
+  const barrasKg = (lista, vacioTxt) => (lista.length ? (() => {
+    const tot = lista.reduce((s, p) => s + p.kg, 0) || 1;
+    return barrasHorizontales(lista.map((p) => ({
+      etiqueta: p.nombre, valor: p.kg, texto: fmtKg(p.kg) + " kg", nota: Math.round((p.kg / tot) * 100) + " %", color: "var(--forest-2)",
+      tip: () => { const c = el("div"); c.append(el("div", { class: "dv-tip-tit" }, p.nombre), tipFila(null, "MP entregada", fmtKg(p.kg) + " kg")); return c; },
+    })), { apilado: true });
+  })() : vacio(vacioTxt));
+  const sufTipo = tipoAct ? ` (${tipoAct})` : "";
+  const prov = panelConTabla("Principales proveedores", `MP entregada a las corridas del período${sufTipo}`,
+    (cont) => cont.replaceChildren(barrasKg(d.proveedores, "Sin entregas registradas en este período.")),
+    { cols: ["Proveedor", "MP entregada (kg)"], filas: d.proveedores.map((p) => [p.nombre, fmtKg(p.kg)]) }, pend);
+  const proc = panelConTabla("Procedencia de la fruta", `MP entregada por lugar de origen${sufTipo}`,
+    (cont) => cont.replaceChildren(barrasKg(d.procedencias, "Sin procedencias registradas en este período.")),
+    { cols: ["Procedencia", "MP entregada (kg)"], filas: d.procedencias.map((p) => [p.nombre, fmtKg(p.kg)]) }, pend);
+
+  // --- paradas (tiempo con la planta parada, por área o por tipo)
+  const paradas = !d.paradas ? null : (() => {
+    const p = d.paradas;
+    const cuerpo = el("div");
+    let vista = "area";
+    const bA = el("button", { type: "button", "aria-pressed": "true" }, "Por área");
+    const bT = el("button", { type: "button", "aria-pressed": "false" }, "Por tipo");
+    const pintar = () => {
+      bA.setAttribute("aria-pressed", String(vista === "area")); bT.setAttribute("aria-pressed", String(vista === "tipo"));
+      const items = vista === "area" ? p.por_area : p.por_tipo;
+      const total = items.reduce((s, x) => s + x.min, 0) || 1;
+      cuerpo.replaceChildren(items.length ? barrasHorizontales(items.map((x) => ({
+        etiqueta: x.nombre, valor: x.min, texto: fmtMin(x.min), nota: Math.round((x.min / total) * 100) + " %", color: "var(--camp)",
+        tip: () => { const c = el("div"); c.append(el("div", { class: "dv-tip-tit" }, x.nombre), tipFila(null, "Tiempo parado", fmtMin(x.min)), tipFila(null, "Del total de paradas", Math.round((x.min / total) * 100) + " %")); return c; },
+      })), {}) : vacio("Sin paradas registradas en este período."));
+    };
+    bA.addEventListener("click", () => { vista = "area"; pintar(); });
+    bT.addEventListener("click", () => { vista = "tipo"; pintar(); });
+    pintar();
+    const sub = p.n ? `${fmtMin(p.total_min)} con la planta parada · ${p.n} ${p.n === 1 ? "parada" : "paradas"}` : "Tiempo con la planta parada";
+    const rango = `desde=${d.periodo.desde}&hasta=${d.periodo.hasta}`;
+    const descarga = el("div", { class: "dv-descarga" },
+      el("a", { class: "dv-btn", href: `/api/maracuya/paradas/export.xlsx?${rango}`, title: "Libro de Excel con tablero de gráficos, datos para tablas dinámicas y detalle de las paradas" }, "Descargar Excel de paradas"),
+      el("span", { class: "dv-sub" }, "Tablero con gráficos · " + fmtRango(d.periodo.desde, d.periodo.hasta)));
+    return panel("Paradas", sub, [cuerpo, descarga], el("div", { class: "dv-seg-btn", role: "group", "aria-label": "Agrupar por" }, bA, bT));
+  })();
+
+  // --- detalle de corridas
+  const kgPorHora = (r) => (r.horas && r.mp_kg ? r.mp_kg / r.horas : null);
+  const cols = [
+    { id: "fecha", etq: "Fecha", asc: false, valor: (r) => r.fecha + String(r.id).padStart(8, "0"), celda: (r) => fmtDia(r.fecha, true) },
+    { id: "nombre", etq: "Corrida", asc: true, valor: (r) => r.nombre || "", celda: (r) => el("a", { class: "lote-link", style: "white-space:nowrap", href: enlaceCorrida(r), title: `Código de lote: ${r.codigo || "—"}` }, r.nombre || "—") },
+    { id: "tipo", etq: "Tipo", asc: true, valor: (r) => r.tipo, celda: (r) => el("span", { style: "display:inline-flex;align-items:center;gap:7px" }, el("span", { class: "dv-punto", style: `background:${colorTipo(r.tipo)}` }), r.tipo) },
+    { id: "lotes", etq: "Lotes", der: true, asc: false, valor: (r) => r.n_lotes, celda: (r) => (r.n_lotes ? fmtInt(r.n_lotes) : "—") },
+    { id: "mp", etq: "MP (kg)", der: true, asc: false, valor: (r) => r.mp_kg, celda: (r, mx) => el("div", { class: "dv-celda-barra" }, el("span", null, fmtKg(r.mp_kg)), el("span", { class: "mini" }, el("i", { style: `width:${Math.max(2, (r.mp_kg / mx) * 100)}%` }))) },
+    { id: "pt", etq: "PT (kg)", der: true, asc: false, valor: (r) => r.pt_kg, celda: (r) => (r.pt_kg ? fmtKg(r.pt_kg) : "—") },
+    { id: "rend", etq: "Rend.", der: true, asc: false, valor: (r) => r.rend, celda: (r) => (r.rend === null ? "—" : fmtPct(r.rend, 2)) },
+    { id: "tamb", etq: "Tambores", der: true, asc: false, valor: (r) => r.tambores, celda: (r) => (r.tambores ? fmtInt(r.tambores) : "—") },
+    { id: "horas", etq: "Horas", der: true, asc: false, valor: (r) => r.horas, celda: (r) => (r.horas ? r.horas.toLocaleString("es-PE", { maximumFractionDigits: 1 }) : "—") },
+    { id: "kgh", etq: "MP por hora", der: true, asc: false, valor: kgPorHora, celda: (r) => (kgPorHora(r) === null ? "—" : fmtKg(kgPorHora(r))) },
+    { id: "par", etq: "Paradas", der: true, asc: false, valor: (r) => r.min_parado || 0, celda: (r) => (r.min_parado ? fmtMin(r.min_parado) : "—") },
+  ].filter((c) => c.id !== "par" || d.paradas);
+  const totales = (filas) => {
+    const mp = filas.reduce((s, r) => s + r.mp_kg, 0);
+    const conPt = filas.filter((r) => r.pt_kg && r.mp_kg);
+    const mpPt = conPt.reduce((s, r) => s + r.mp_kg, 0), pt = conPt.reduce((s, r) => s + r.pt_kg, 0);
+    const conHoras = filas.filter((r) => r.horas);
+    const hs = conHoras.reduce((s, r) => s + r.horas, 0), mpHoras = conHoras.reduce((s, r) => s + r.mp_kg, 0);
+    return [null, `${filas.length} ${filas.length === 1 ? "corrida" : "corridas"}`, null, fmtInt(filas.reduce((s, r) => s + r.n_lotes, 0)), fmtKg(mp),
+      fmtKg(filas.reduce((s, r) => s + (r.pt_kg || 0), 0)), mpPt ? fmtPct(pt / mpPt, 2) : "—", fmtInt(filas.reduce((s, r) => s + (r.tambores || 0), 0)),
+      hs ? hs.toLocaleString("es-PE", { maximumFractionDigits: 1 }) : "—", hs ? fmtKg(mpHoras / hs) : "—", ...(d.paradas ? [fmtMin(filas.reduce((s, r) => s + (r.min_parado || 0), 0))] : [])];
+  };
+  const detalle = panel("Detalle de corridas", `${d.corridas.length} ${d.corridas.length === 1 ? "corrida" : "corridas"} del período · toque un encabezado para ordenar o una corrida para ver su trazabilidad`,
+    tablaOrdenable(cols, d.corridas, { col: "fecha", asc: false }, 12, {
+      buscar: (r) => `${r.nombre} ${r.codigo || ""} ${r.tipo} ${fmtDia(r.fecha, true)} ${r.fecha}`, marcador: "Buscar por corrida, tipo, fecha o código de lote…", totales }));
+
+  return [kpis, el("div", { class: "dv-g" }, tiempo), el("div", { class: "dv-g g-12" }, porTipo, rend), el("div", { class: "dv-g g-11" }, prov, proc), ...(paradas ? [el("div", { class: "dv-g" }, paradas)] : []), detalle];
+}
+
+pintarFiltros();
+cargar();
+})();
+</script>
+</body>
+</html>

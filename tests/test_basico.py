@@ -389,5 +389,34 @@ class PaginasWeb(unittest.TestCase):
                 self.assertIn("app.js", texto, p.name)
 
 
+class CampanaEnLasPantallasDeNaranja(unittest.TestCase):
+    """Las pantallas de naranja piden solo los datos de la campaña elegida (camp_desde / camp_hasta, opcionales)."""
+
+    def test_las_fechas_de_campana_se_leen_y_se_validan(self):
+        from datetime import date
+        self.assertEqual(api._ventana_campana(None, None), (None, None))
+        self.assertEqual(api._ventana_campana("2026-07-01", "2026-11-30"), (date(2026, 7, 1), date(2026, 11, 30)))
+        self.assertEqual(api._ventana_campana("2026-07-01", None), (date(2026, 7, 1), None))
+        with self.assertRaises(HTTPException) as e:
+            api._ventana_campana("ayer", None)
+        self.assertEqual(e.exception.status_code, 400)
+
+    def test_la_condicion_de_campana_usa_las_dos_fechas_y_deja_abierto_el_final(self):
+        sql = api._sql_campana("v.fecha_inicio")
+        self.assertIn("v.fecha_inicio >=", sql)
+        self.assertIn(":cd", sql)
+        self.assertIn(":ch", sql)
+        self.assertIn("+ 1", sql)            # el último día de la campaña entra completo
+
+    def test_sin_fechas_el_periodo_llega_hasta_hoy_y_en_una_campana_cerrada_hasta_su_ultimo_dia(self):
+        from datetime import date
+        hoy = date(2026, 12, 11)
+        self.assertEqual(api._periodo_dashboard(None, None, date(2026, 7, 13), hoy), (date(2026, 7, 13), hoy))
+        self.assertEqual(api._periodo_dashboard(None, None, date(2026, 7, 13), hoy, date(2026, 11, 30)), (date(2026, 7, 13), date(2026, 11, 30)))
+        # una campaña futura, sin corridas todavía, no da un período al revés
+        d, h = api._periodo_dashboard(None, None, None, hoy, date(2027, 3, 31))
+        self.assertLessEqual(d, h)
+
+
 if __name__ == "__main__":
     unittest.main()

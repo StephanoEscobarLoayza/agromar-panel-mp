@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sincronizar maracuyá · Agromar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="style.css?v=20261224">
+<link rel="stylesheet" href="maracuya.css?v=20261223">
+</head>
+<body class="camp-my" data-campana="maracuya">
+
+<div class="hero">
+  <div class="wrap hero-inner">
+    <div class="mark-row">
+      <div>
+        <div class="mark"><span class="agro">agro</span><span class="dot"></span><span class="mar">mar</span></div>
+        <div class="mark-sub">Industrial</div>
+      </div>
+      <nav class="tabs">
+        <button type="button" class="nav-dropdown-btn active" data-menu="menuRegistro">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2.3" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="2.3" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/></svg>
+          Registro
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuCalidad">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M7 2.5h4M7.5 2.5v4.2L4 13.5a1.3 1.3 0 0 0 1.15 1.9h7.7A1.3 1.3 0 0 0 14 13.5l-3.5-6.8V2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Calidad
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuParadas">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Paradas
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </nav>
+    </div>
+    <p class="hero-eyebrow">Panel de cuadre — campaña maracuyá</p>
+    <h1 class="hero-title">Sincronizar</h1>
+    <p class="hero-sub">De dónde vienen los datos de la campaña y cómo cargar las hojas nuevas.</p>
+  </div>
+  <div class="wave">
+    <svg viewBox="0 0 1080 90" preserveAspectRatio="none"><path d="M0,40 C 220,90 420,0 620,30 C 820,60 960,10 1080,35 L1080,90 L0,90 Z" fill="var(--bg)"/></svg>
+  </div>
+</div>
+
+<div class="wrap" style="margin-top:-36px;position:relative;z-index:2;max-width:760px">
+  <div class="panel">
+    <div class="panel-head"><h3>Estado de los datos</h3></div>
+    <div class="form-body" id="estado"><div class="empty">Cargando…</div></div>
+  </div>
+
+  <div class="panel" style="margin-top:18px">
+    <div class="panel-head"><h3>Hoja de recepción de maracuyá</h3></div>
+    <div class="form-body">
+      <p class="hint-line" style="margin-top:0">Aquí se importarán los lotes de fruta nuevos desde la hoja de Google Sheets de recepción de camiones, igual que en la campaña de naranja. Todavía no hay una hoja de recepción de maracuyá conectada: hasta entonces los lotes salen de las hojas de producción (más abajo).</p>
+      <button type="button" class="btn" disabled style="width:auto;padding:10px 22px;opacity:.55">Sincronizar lotes</button>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:18px">
+    <div class="panel-head"><h3>Hojas de producción (Excel)</h3></div>
+    <div class="form-body">
+      <p class="hint-line" style="margin-top:0">Suba el Excel de producción de maracuyá (el mismo «Trazabilidad My 2026.xlsx», con las hojas nuevas al final). Primero se revisa lo que traería, sin guardar nada; después usted decide si cargarlo. Las hojas que ya están cargadas no se tocan, salvo que marque la casilla.</p>
+      <div class="field">
+        <label for="archivo">Archivo de Excel (.xlsx)</label>
+        <input type="file" id="archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-2);margin:6px 0 14px">
+        <input type="checkbox" id="actualizar"> Actualizar también las hojas que ya están cargadas con lo que diga el archivo
+      </label>
+      <button type="button" class="btn" id="bRevisar" style="width:auto;padding:10px 22px" disabled>Revisar archivo</button>
+      <div id="resultado" style="margin-top:16px"></div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="foot-rule"></div>
+    <div class="foot-line">Del campo a planta, cuadrado al kilo.</div>
+    <div class="foot-year">Campaña Maracuyá · 2026</div>
+  </div>
+</div>
+
+<div class="nav-dropdown-menu" id="menuRegistro" hidden>
+  <a href="tablero.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2" y="3" width="14" height="9.5" rx="1.3" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 15.5h5M9 12.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Tablero</a>
+  <a href="maracuya.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M3.5 14V9.5M9 14V4M14.5 14V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Dashboards</a>
+  <a href="maracuya-corridas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2 10h2.8l1.8-5.5L9.4 13l1.6-6.5H16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Corridas</a>
+  <a href="maracuya-registrar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 3v12M3 9h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Registrar lotes</a>
+  <a href="maracuya-lotes.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2.5 6.2 9 3l6.5 3.2v6.6L9 16l-6.5-3.2V6.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.5 6.2 9 9.4l6.5-3.2M9 9.4V16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Lotes</a>
+  <a href="maracuya-trazabilidad.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="7.8" cy="7.8" r="4.8" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 11.5L15.5 15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Trazabilidad de lote</a>
+  <a href="maracuya-sincronizar.html" class="active"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M14.5 5.2A6 6 0 0 0 4 8.3M3.5 12.8A6 6 0 0 0 14 9.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14.5 2.2v3.3h-3.3M3.5 15.8v-3.3h3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Sincronizar</a>
+</div>
+<div class="nav-dropdown-menu" id="menuCalidad" hidden>
+  <a href="maracuya-mediciones.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 2.5v4M6 3.2l1 3.6M12 3.2l-1 3.6M6 6.5h6l1.3 8a1.5 1.5 0 0 1-1.5 1.8H6.2A1.5 1.5 0 0 1 4.7 14.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Medición de tanques</a>
+</div>
+<div class="nav-dropdown-menu" id="menuParadas" hidden>
+  <a href="maracuya-paradas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Registrar paradas</a>
+</div>
+
+<script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
+<script>
+(function () {
+Campanas.rotular("maracuya", "Maracuyá");
+const estadoEl = document.getElementById("estado");
+const archivo = document.getElementById("archivo");
+const actualizar = document.getElementById("actualizar");
+const bRevisar = document.getElementById("bRevisar");
+const resultado = document.getElementById("resultado");
+const fechaLarga = (iso) => { if (!iso) return "—"; const [a, m, d] = String(iso).slice(0, 10).split("-").map(Number); return `${String(d).padStart(2, "0")} ${MESES_CORTOS[m - 1]} ${a}`; };
+
+async function cargarEstado() {
+  try {
+    const e = await apiGet("/api/maracuya/sync/estado");
+    const cuando = e.ultima_carga ? new Date(e.ultima_carga).toLocaleString("es-PE", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+    estadoEl.innerHTML = `
+      <div class="lookup">
+        <div class="lookup-row"><span>Corridas cargadas</span><span class="num">${fmtInt(e.corridas)}</span></div>
+        <div class="lookup-row"><span>Período de las corridas</span><span>${fechaLarga(e.desde)} – ${fechaLarga(e.hasta)}</span></div>
+        <div class="lookup-row"><span>Lotes de fruta distintos</span><span class="num">${fmtInt(e.lotes)}</span></div>
+        <div class="lookup-row"><span>Tambores de producto terminado</span><span class="num">${fmtInt(e.tambores)}</span></div>
+        <div class="lookup-row"><span>Última carga</span><span>${escapeHtml(cuando)}</span></div>
+      </div>
+      ${e.recientes.length ? `<div class="prod-grupo-titulo" style="margin-top:16px">Últimas hojas cargadas</div>
+        <div class="prod-lista">${e.recientes.map((r) => `<div class="prod-fila"><div><a class="lote-link" href="maracuya-trazabilidad.html?q=${encodeURIComponent(r.codigo_lote_pt)}">${escapeHtml(r.hoja)}</a><span class="prod-detalle">${fechaLarga(r.fecha)} · ${escapeHtml(r.tipo_proceso)}</span></div><div class="num">${escapeHtml(r.codigo_lote_pt)}</div></div>`).join("")}</div>` : ""}`;
+  } catch (err) {
+    estadoEl.innerHTML = `<div class="msg bad">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+async function enviar(simular) {
+  const ctl = new AbortController();
+  const plazo = setTimeout(() => ctl.abort(), 240000);
+  try {
+    const res = await fetch(`/api/maracuya/sync/excel?actualizar=${actualizar.checked}&simular=${simular}`, {
+      method: "POST", body: archivo.files[0], headers: { "Content-Type": "application/octet-stream" }, signal: ctl.signal });
+    if (res.status === 401) { location.href = "/login.html?next=" + encodeURIComponent(location.pathname); return null; }
+    const cuerpo = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((cuerpo && cuerpo.detail) || `Error ${res.status}`);
+    return cuerpo;
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("El servidor tardó demasiado en responder. Revise su conexión y vuelva a intentarlo; antes de repetir, mire si las hojas ya aparecen cargadas.");
+    if (e instanceof TypeError) throw new Error("No hay conexión con el servidor. Revise su internet y vuelva a intentarlo.");
+    throw e;
+  } finally { clearTimeout(plazo); }
+}
+
+function mostrarResultado(r) {
+  const lista = (titulo, hojas) => hojas.length ? `<div class="prod-grupo-titulo" style="margin-top:12px">${titulo}</div><div style="font-size:13px;line-height:1.6">${hojas.map(escapeHtml).join(" · ")}</div>` : "";
+  resultado.innerHTML = `
+    <div class="msg ${r.simulado ? "warn" : "ok"}" style="margin:0 0 12px"><b>${r.simulado ? "Revisión (no se guardó nada)" : "Carga terminada"}</b><br>
+      ${fmtInt(r.hojas_en_el_archivo)} hojas en el archivo · ${fmtInt(r.nuevas)} ${r.simulado ? (r.nuevas === 1 ? "se cargaría como nueva" : "se cargarían como nuevas") : (r.nuevas === 1 ? "hoja nueva" : "hojas nuevas")}
+      ${r.actualizadas ? ` · ${fmtInt(r.actualizadas)} ${r.simulado ? "se actualizarían" : "actualizadas"}` : ""} · ${fmtInt(r.saltadas)} ya estaban cargadas</div>
+    ${lista("Hojas nuevas", r.hojas_nuevas)}
+    ${r.avisos.length ? `<div class="msg warn" style="margin-top:12px"><b>Avisos</b><ul class="my-avisos">${r.avisos.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : ""}
+    ${r.simulado && (r.nuevas || r.actualizadas) ? `<button type="button" class="btn" id="bCargar" style="width:auto;padding:10px 22px;margin-top:14px">Cargar ahora</button>` : ""}`;
+  const b = document.getElementById("bCargar");
+  if (b) b.addEventListener("click", () => procesar(false, b));
+}
+
+async function procesar(simular, boton) {
+  boton.disabled = true;
+  const texto = boton.textContent;
+  boton.textContent = simular ? "Revisando…" : "Cargando…";
+  resultado.querySelectorAll(".msg").forEach((m) => { m.style.opacity = ".5"; });
+  try {
+    const r = await enviar(simular);
+    if (!r) return;
+    mostrarResultado(r);
+    if (!simular) { avisar("Hojas cargadas.", "ok"); cargarEstado(); }
+  } catch (e) {
+    resultado.innerHTML = `<div class="msg bad" style="margin:0">${escapeHtml(e.message)}</div>`;
+  } finally {
+    boton.disabled = false;
+    boton.textContent = texto;
+  }
+}
+archivo.addEventListener("change", () => { bRevisar.disabled = !archivo.files.length; resultado.innerHTML = ""; });
+bRevisar.addEventListener("click", () => procesar(true, bRevisar));
+cargarEstado();
+})();
+</script>
+</body>
+</html>

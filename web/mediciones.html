@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261128">
+<link rel="stylesheet" href="style.css?v=20261224">
 </head>
 <body>
 
@@ -88,7 +88,8 @@
         <div class="hint-line">El Ratio se calcula automáticamente (Brix final ÷ Acidez); no es necesario digitarlo.</div>
 
         <div class="field">
-          <label>Lotes de este tanque <span class="hint-line" style="display:inline">(toque los que alimentaron el tanque · quedan marcados para el siguiente tanque)</span></label>
+          <label>Lotes de este tanque</label>
+          <div class="hint-line" style="margin:-2px 0 8px">Toque los lotes que alimentaron este tanque. Al guardar, se mantienen marcados para el siguiente.</div>
           <div id="lotesTanque" class="chips-lotes"><span class="hint-line">Elija una corrida</span></div>
         </div>
 
@@ -139,6 +140,9 @@
 </div>
 
 <script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
+<script>Campanas.rotular("naranja", "Naranja");</script>
 <script>
 const corridaSel = document.getElementById("corrida");
 const tanqueInput = document.getElementById("tanque");

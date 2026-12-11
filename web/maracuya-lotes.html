@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lotes de maracuyá · Agromar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="style.css?v=20261224">
+<link rel="stylesheet" href="maracuya.css?v=20261223">
+</head>
+<body class="camp-my" data-campana="maracuya">
+
+<div class="hero">
+  <div class="wrap hero-inner">
+    <div class="mark-row">
+      <div>
+        <div class="mark"><span class="agro">agro</span><span class="dot"></span><span class="mar">mar</span></div>
+        <div class="mark-sub">Industrial</div>
+      </div>
+      <nav class="tabs">
+        <button type="button" class="nav-dropdown-btn active" data-menu="menuRegistro">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2.3" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="2.3" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="2.3" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="10.1" y="10.1" width="5.6" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.5"/></svg>
+          Registro
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuCalidad">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M7 2.5h4M7.5 2.5v4.2L4 13.5a1.3 1.3 0 0 0 1.15 1.9h7.7A1.3 1.3 0 0 0 14 13.5l-3.5-6.8V2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Calidad
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="nav-dropdown-btn" data-menu="menuParadas">
+          <svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Paradas
+          <svg class="nav-caret" viewBox="0 0 10 6" fill="none"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </nav>
+    </div>
+    <p class="hero-eyebrow">Panel de cuadre — campaña maracuyá</p>
+    <h1 class="hero-title">Lotes</h1>
+    <p class="hero-sub">La fruta recibida, lote por lote: de quién es, de dónde viene y en qué corridas se usó.</p>
+  </div>
+  <div class="wave">
+    <svg viewBox="0 0 1080 90" preserveAspectRatio="none"><path d="M0,40 C 220,90 420,0 620,30 C 820,60 960,10 1080,35 L1080,90 L0,90 Z" fill="var(--bg)"/></svg>
+  </div>
+</div>
+
+<div class="wrap" style="margin-top:-36px;position:relative;z-index:2">
+  <div class="panel">
+    <div class="panel-body">
+      <div class="lotes-toolbar">
+        <input type="text" id="buscar" placeholder="Buscar por número, proveedor o procedencia…" autocomplete="off" spellcheck="false">
+        <div class="chips" id="chipsFiltro">
+          <button type="button" class="chip-filter active" data-f="todos">Todos</button>
+          <button type="button" class="chip-filter" data-f="JSA">JSA</button>
+          <button type="button" class="chip-filter" data-f="JCC">JCC</button>
+          <button type="button" class="chip-filter" data-f="JSC">JSC</button>
+          <button type="button" class="chip-filter" data-f="varias" id="chipVarias">En varias corridas</button>
+        </div>
+        <a class="btn-link" href="maracuya-registrar.html" style="text-decoration:none;margin-left:auto">+ Registrar lotes</a>
+      </div>
+      <div class="hint-line" id="resumen" style="margin-top:12px"></div>
+    </div>
+    <div id="vistaPrincipal">
+      <div class="table-wrap">
+        <table class="tabla-tarjetas tabla-lotes-lista">
+          <thead id="cabeza"></thead>
+          <tbody id="filas"><tr><td colspan="7" class="empty">Cargando los lotes de fruta…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="viz-legend bordered">
+        <div class="viz-legend-item"><span class="pill warn" style="padding:1px 7px;font-size:11px">+1</span>El lote se usó en más de una corrida (la corrida que se muestra es la más reciente)</div>
+      </div>
+    </div>
+    <div id="verMasCaja" style="text-align:center;padding:4px 0 16px" hidden><button type="button" class="btn-link strong" id="verMas"></button></div>
+  </div>
+  <p class="hint-line" style="margin-top:14px">Los lotes salen hoy de las hojas de producción. Un lote que figura en varias corridas se muestra una sola vez, con sus kg sumados. Para anotar lotes nuevos, use «Registrar lotes».</p>
+  <div class="foot">
+    <div class="foot-rule"></div>
+    <div class="foot-line">Del campo a planta, cuadrado al kilo.</div>
+    <div class="foot-year">Campaña Maracuyá · 2026</div>
+  </div>
+</div>
+
+<div class="nav-dropdown-menu" id="menuRegistro" hidden>
+  <a href="tablero.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><rect x="2" y="3" width="14" height="9.5" rx="1.3" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 15.5h5M9 12.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Tablero</a>
+  <a href="maracuya.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M3.5 14V9.5M9 14V4M14.5 14V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Dashboards</a>
+  <a href="maracuya-corridas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2 10h2.8l1.8-5.5L9.4 13l1.6-6.5H16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Corridas</a>
+  <a href="maracuya-registrar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 3v12M3 9h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Registrar lotes</a>
+  <a href="maracuya-lotes.html" class="active"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M2.5 6.2 9 3l6.5 3.2v6.6L9 16l-6.5-3.2V6.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.5 6.2 9 9.4l6.5-3.2M9 9.4V16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Lotes</a>
+  <a href="maracuya-trazabilidad.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="7.8" cy="7.8" r="4.8" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 11.5L15.5 15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Trazabilidad de lote</a>
+  <a href="maracuya-sincronizar.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M14.5 5.2A6 6 0 0 0 4 8.3M3.5 12.8A6 6 0 0 0 14 9.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14.5 2.2v3.3h-3.3M3.5 15.8v-3.3h3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Sincronizar</a>
+</div>
+<div class="nav-dropdown-menu" id="menuCalidad" hidden>
+  <a href="maracuya-mediciones.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><path d="M9 2.5v4M6 3.2l1 3.6M12 3.2l-1 3.6M6 6.5h6l1.3 8a1.5 1.5 0 0 1-1.5 1.8H6.2A1.5 1.5 0 0 1 4.7 14.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Medición de tanques</a>
+</div>
+<div class="nav-dropdown-menu" id="menuParadas" hidden>
+  <a href="maracuya-paradas.html"><svg class="nav-icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="10" r="6.3" stroke="currentColor" stroke-width="1.5"/><path d="M9 6.8V10l2.6 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Registrar paradas</a>
+</div>
+
+<script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
+<script>
+(function () {
+Campanas.rotular("maracuya", "Maracuyá");
+const filas = document.getElementById("filas");
+const cabeza = document.getElementById("cabeza");
+const buscar = document.getElementById("buscar");
+const chips = document.getElementById("chipsFiltro");
+const resumen = document.getElementById("resumen");
+const verMasCaja = document.getElementById("verMasCaja");
+const verMas = document.getElementById("verMas");
+let todos = [];
+const f = { filtro: "todos", q: "", todos: false, orden: "ultima", asc: false };
+const LIMITE = 60;
+// mismo criterio que el servidor para reconocer un proveedor escrito de dos formas (sin tildes, puntos ni comas; «S.A.C.» = «SAC»)
+function claveNombre(n) {
+  let t = String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[.,;]/g, " ");
+  for (const sigla of ["SAC", "SRL", "EIRL", "SA"]) t = t.replace(new RegExp("\\b" + sigla.split("").join("\\s*") + "\\b", "g"), sigla);
+  return t.replace(/\s+/g, " ").trim();
+}
+const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const fechaCorta = (iso) => { if (!iso) return "—"; const [, m, d] = String(iso).slice(0, 10).split("-").map(Number); return `${String(d).padStart(2, "0")}-${MESES_CORTOS[m - 1]}`; };
+const fechaLarga = (iso) => { if (!iso) return ""; const [a, m, d] = String(iso).slice(0, 10).split("-").map(Number); return `${d} ${MESES_CORTOS[m - 1]} ${a}`; };
+const brix = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const COLS = [
+  { id: "numero", etq: "Lote", valor: (x) => x.numero },
+  { id: "proveedor", etq: "Proveedor", valor: (x) => (x.proveedor || "").toLowerCase() },
+  { id: "procedencia", etq: "Procedencia", valor: (x) => (x.procedencia || "").toLowerCase() },
+  { id: "ingreso", etq: "Fecha", valor: (x) => x.fecha_ingreso || "" },
+  { id: "neto", etq: "Peso neto", der: true, valor: (x) => x.neto_kg },
+  { id: "bx", etq: "Brix", der: true, valor: (x) => x.brix_recepcion },
+  { id: "ultima", etq: "Corrida", valor: (x) => x.ultima.fecha + String(x.numero).padStart(8, "0") },
+];
+const ASC_POR_DEFECTO = new Set(["proveedor", "procedencia", "ingreso"]);
+
+function pintarChips() {
+  chips.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.f === f.filtro));
+  const n = todos.filter((x) => x.corridas > 1).length;
+  document.getElementById("chipVarias").innerHTML = `En varias corridas${todos.length ? ` <small>(${n})</small>` : ""}`;
+}
+chips.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-f]");
+  if (!b) return;
+  f.filtro = f.filtro === b.dataset.f && b.dataset.f !== "todos" ? "todos" : b.dataset.f;
+  f.todos = false;
+  pintarChips(); pintar();
+});
+buscar.addEventListener("input", () => { f.q = sinTildes(buscar.value).trim(); f.todos = false; pintar(); });
+verMas.addEventListener("click", () => { f.todos = !f.todos; pintar(); });
+cabeza.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-o]");
+  if (!b) return;
+  const id = b.dataset.o;
+  f.asc = f.orden === id ? !f.asc : ASC_POR_DEFECTO.has(id);
+  f.orden = id;
+  pintar();
+});
+
+function visibles() {
+  const vis = todos.filter((x) => (f.filtro === "todos" || (f.filtro === "varias" ? x.corridas > 1 : x.tipos.includes(f.filtro))) &&
+    (!f.q || String(x.numero).includes(f.q) || sinTildes(x.proveedor).includes(f.q) || sinTildes(x.procedencia).includes(f.q) || sinTildes(x.distrito).includes(f.q)));
+  const c = COLS.find((k) => k.id === f.orden);
+  vis.sort((a, b) => {
+    const va = c.valor(a), vb = c.valor(b);
+    if (va === null || va === undefined || va === "") return 1;
+    if (vb === null || vb === undefined || vb === "") return -1;
+    const r = typeof va === "string" ? va.localeCompare(vb, "es") : va - vb;
+    return (f.asc ? r : -r) || b.numero - a.numero;
+  });
+  return vis;
+}
+
+function pintar() {
+  cabeza.innerHTML = "<tr>" + COLS.map((k) => `<th class="${k.der ? "right" : ""}" aria-sort="${k.id === f.orden ? (f.asc ? "ascending" : "descending") : "none"}"><button type="button" class="dv-th-ord" data-o="${k.id}">${k.etq}<span class="fl">${k.id === f.orden ? (f.asc ? "▲" : "▼") : ""}</span></button></th>`).join("") + "</tr>";
+  const vis = visibles();
+  const kg = vis.reduce((s, x) => s + x.neto_kg, 0);
+  resumen.textContent = `${fmtInt(vis.length)} de ${fmtInt(todos.length)} lotes · ${fmtKg(kg)} kg de fruta · ${fmtInt(new Set(vis.filter((x) => x.proveedor).map((x) => claveNombre(x.proveedor))).size)} proveedores`;
+  if (!vis.length) { filas.innerHTML = `<tr><td colspan="7" class="empty">${todos.length ? "Ningún lote coincide con lo que buscó." : "Todavía no hay lotes de fruta en esta campaña."}</td></tr>`; verMasCaja.hidden = true; return; }
+  const mostrados = f.todos ? vis : vis.slice(0, LIMITE);
+  filas.innerHTML = mostrados.map((x) => `
+    <tr>
+      <td data-label="Lote" class="strong num"><a class="lote-link" href="maracuya-trazabilidad.html?lote=${x.numero}" title="Ver trazabilidad de este lote">${x.numero}</a></td>
+      <td data-label="Proveedor">${escapeHtml(x.proveedor || "—")}</td>
+      <td data-label="Procedencia">${escapeHtml([...new Set([x.procedencia, x.distrito].filter(Boolean))].join(" · ") || "—")}</td>
+      <td data-label="Fecha" style="white-space:nowrap" title="${escapeHtml(fechaLarga(x.fecha_ingreso))}">${fechaCorta(x.fecha_ingreso)}</td>
+      <td data-label="Peso neto (kg)" class="right num"><span class="celda-doble">${fmtKg(x.neto_kg)}<span class="num-sub">con dscto. ${fmtKg(x.con_dscto_kg)}</span></span></td>
+      <td data-label="Brix" class="right num">${brix(x.brix_recepcion)}</td>
+      <td data-label="Corrida" style="white-space:nowrap"><a class="tag" href="maracuya-trazabilidad.html?q=${encodeURIComponent(x.ultima.codigo)}" title="Ver la trazabilidad de esta corrida">${escapeHtml(x.ultima.nombre || x.ultima.hoja)}</a>${x.corridas > 1 ? ` <span class="pill warn" style="padding:1px 7px;font-size:11px" title="Este lote se usó en ${x.corridas} corridas">+${x.corridas - 1}</span>` : ""}</td>
+    </tr>`).join("");
+  verMasCaja.hidden = vis.length <= LIMITE;
+  verMas.textContent = f.todos ? "Mostrar menos" : `Mostrar los ${fmtInt(vis.length)} lotes`;
+}
+
+(async function () {
+  try {
+    const d = await apiGet("/api/maracuya/lotes?" + Campanas.consulta("maracuya"));
+    todos = d.lotes;
+    pintarChips(); pintar();
+  } catch (e) {
+    filas.innerHTML = `<tr><td colspan="7"><div class="msg bad">${escapeHtml(e.message)}</div> <button type="button" class="btn-link strong" id="reintentar">Reintentar</button></td></tr>`;
+    document.getElementById("reintentar").addEventListener("click", () => location.reload());
+  }
+})();
+})();
+</script>
+</body>
+</html>

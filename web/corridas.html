@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261128">
+<link rel="stylesheet" href="style.css?v=20261224">
 </head>
 <body>
 
@@ -144,6 +144,9 @@
 </div>
 
 <script src="app.js"></script>
+<script src="campanas-datos.js"></script>
+<script src="campanas.js?v=20261216"></script>
+<script>Campanas.rotular("naranja", "Naranja");</script>
 <script>
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Setiembre","Octubre","Noviembre","Diciembre"];
 // los 4 tipos principales primero y, después de una línea, los menos comunes
@@ -630,7 +633,7 @@ document.getElementById("corridas").addEventListener("click", (ev) => {
 
 async function cargar() {
   try {
-    const [corridas, completitud] = await Promise.all([apiGet("/api/corridas"), apiGet("/api/corridas/completitud").catch(() => [])]);
+    const [corridas, completitud] = await Promise.all([apiGet("/api/corridas?" + Campanas.consulta("naranja")), apiGet("/api/corridas/completitud").catch(() => [])]);
     CORRIDAS_POR_ID = Object.fromEntries(corridas.map((c) => [c.id, c]));
     COMPLETITUD = Object.fromEntries(completitud.map((x) => [x.id, x]));
     const cont = document.getElementById("corridas");
@@ -921,7 +924,9 @@ function aplicarPreset(preset) {
     desde = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
     hasta = new Date(hoy.getFullYear(), hoy.getMonth(), 0);  // último día del mes pasado
   } else {                                          // campaña
-    desde = new Date(2026, 6, 1);                   // 1 de julio 2026
+    const c = window.Campanas && Campanas.elegida("naranja"), r = c ? Campanas.rango(c) : null;
+    desde = r ? new Date(r.desde + "T00:00:00") : new Date(2026, 6, 1);
+    if (r) hasta = new Date(r.hasta + "T00:00:00");
   }
   repDesde.value = isoFecha(desde);
   repHasta.value = isoFecha(hasta);

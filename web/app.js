@@ -85,18 +85,23 @@ const PLAZO_MS = 30000;
 
 const _espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
+let _ultimoAvisoLento = 0;
 async function _fetch(path, opciones = {}, reintentos = 0) {
   for (let intento = 0; ; intento++) {
     const control = new AbortController();
     const temporizador = setTimeout(() => control.abort(), PLAZO_MS);
+    // si una lectura tarda más de 7 s se avisa (una vez por minuto): casi siempre es la conexión hacia la base de datos, no la página
+    const lento = !opciones.method || opciones.method === "GET" ? setTimeout(() => {
+      if (Date.now() - _ultimoAvisoLento > 60000) { _ultimoAvisoLento = Date.now(); avisar("La conexión está lenta; los datos siguen cargando…"); }
+    }, 7000) : null;
     try {
       const res = await fetch(path, { ...opciones, signal: control.signal });
-      clearTimeout(temporizador);
+      clearTimeout(temporizador); clearTimeout(lento);
       if ([502, 503, 504].includes(res.status) && intento < reintentos) { await _espera(900 * (intento + 1)); continue; }
       _servidorRespondio(true);
       return res;
     } catch (e) {
-      clearTimeout(temporizador);
+      clearTimeout(temporizador); clearTimeout(lento);
       if (intento < reintentos) { await _espera(900 * (intento + 1)); continue; }
       const lento = !!(e && e.name === "AbortError");
       if (!lento) _servidorRespondio(false);
@@ -174,9 +179,10 @@ function _mostrarBarraConexion(texto) {
     _barraConexion.setAttribute("aria-live", "polite");
     document.body.appendChild(_barraConexion);
     // mientras el aviso está, se revisa cada pocos segundos si el servidor ya volvió
-    _vigilaConexion = setInterval(() => {
+    const vigilar = () => setInterval(() => {
       fetch("/api/sesion", { cache: "no-store" }).then(() => _servidorRespondio(true)).catch(() => {});
     }, 6000);
+    _vigilaConexion = window.__sinAnotarIntervalo ? window.__sinAnotarIntervalo(vigilar) : vigilar();   // no es de la página: sobrevive al cambio de campaña
   }
   _barraConexion.textContent = texto;
 }
@@ -378,9 +384,331 @@ document.addEventListener("wheel", (ev) => {
     marcarDesborde();
   }
   function programar() { clearTimeout(pendiente); pendiente = setTimeout(revisar, 150); }
+  let observando = false;
   document.addEventListener("DOMContentLoaded", () => {
     revisar();
-    new MutationObserver(programar).observe(document.body, { childList: true, subtree: true });
+    if (!observando) { observando = true; new MutationObserver(programar).observe(document.body, { childList: true, subtree: true }); }
     window.addEventListener("resize", programar);
   });
+})();
+
+// ---------- cambio de campaña (lista de campañas) ----------
+// El selector del encabezado es un botón con la campaña actual: al tocarlo se abre la lista de TODAS las campañas (naranja,
+// maracuyá y las que vienen) para pasar de una a otra sin volver al tablero. Al elegir una NO se recarga la página: se pide en
+// segundo plano la página equivalente de la otra campaña (Dashboards ↔ Dashboards, Corridas ↔ Corridas…), se cambian el
+// encabezado y el contenido en el mismo lugar y se corren sus scripts como si la página acabara de abrirse. Los menús, la
+// sesión, los estilos y las tipografías ya están cargados, así que solo viaja la página nueva (y sus datos). Si algo falla, o
+// la página destino usa atributos onclick=…, se navega de forma normal.
+(function () {
+  "use strict";
+  const MAR = "maracuya", NAR = "naranja";
+  const A_MARACUYA = {
+    "": "maracuya.html", "tablero.html": "maracuya.html", "index.html": "maracuya.html",
+    "corridas.html": "maracuya-corridas.html", "registrar.html": "maracuya-registrar.html", "repartir.html": "maracuya-corridas.html",
+    "lotes.html": "maracuya-lotes.html", "trazabilidad.html": "maracuya-trazabilidad.html", "sincronizar.html": "maracuya-sincronizar.html", "paradas.html": "maracuya-paradas.html", "mediciones.html": "maracuya-mediciones.html",
+  };
+  const A_NARANJA = {
+    "maracuya.html": "index.html", "maracuya-corridas.html": "corridas.html", "maracuya-registrar.html": "registrar.html", "maracuya-lotes.html": "lotes.html",
+    "maracuya-trazabilidad.html": "trazabilidad.html", "maracuya-sincronizar.html": "sincronizar.html", "maracuya-paradas.html": "paradas.html", "maracuya-mediciones.html": "mediciones.html",
+  };
+  const archivo = (ruta) => (ruta || location.pathname).split("/").pop();
+  const enMaracuya = () => document.body.dataset.campana === MAR;
+  const paginaPar = (haciaMaracuya) => "/" + ((haciaMaracuya ? A_MARACUYA : A_NARANJA)[archivo()] || (haciaMaracuya ? "maracuya.html" : "index.html"));
+  const paginaActual = () => location.pathname + location.search;
+
+  // ---- estilos del interruptor y de la entrada del contenido (se inyectan una sola vez y nunca se quitan)
+  function inyectarCss() {
+    if (document.getElementById("css-campana")) return;
+    const estilo = document.createElement("style");
+    estilo.id = "css-campana";
+    estilo.setAttribute("data-keep", "");
+    estilo.textContent = [
+      ".camp-sel{--punto:var(--citrus);display:inline-flex;align-items:center;gap:11px;padding:7px 14px 7px 13px;border:0;border-radius:12px;background:rgba(244,239,224,.12);color:#F4EFE0;font-family:inherit;text-align:left;cursor:pointer;transition:background .15s}",
+      ".camp-sel[data-on='maracuya']{--punto:#EDC531}",
+      ".camp-sel:hover,.camp-sel[aria-expanded='true']{background:rgba(244,239,224,.2)}",
+      ".camp-sel:focus-visible{outline:2px solid #F4EFE0;outline-offset:2px}",
+      ".camp-punto{flex:none;width:12px;height:12px;border-radius:50%;background:var(--punto);box-shadow:0 0 0 3px rgba(244,239,224,.18);transition:background .3s}",
+      ".camp-sel-txt{display:flex;flex-direction:column;gap:3px;line-height:1}",
+      ".camp-sel-txt small{font-size:9.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#CBDCD1}",
+      ".camp-sel-txt b{font-size:14px;font-weight:600}",
+      ".camp-sel .nav-caret{margin-left:4px;transition:transform .2s}",
+      ".camp-sel[aria-expanded='true'] .nav-caret{transform:rotate(180deg)}",
+      ".mark-row .camp-sel{margin-left:14px;margin-right:auto}",          // siempre pegado al logo, igual en las dos campañas
+      ".camp-menu{position:fixed;z-index:210;width:min(220px,calc(100vw - 16px));max-height:calc(100vh - 100px);overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px;color:var(--text)}",
+      ".camp-menu[hidden]{display:none}",
+      ".camp-op{--c:var(--citrus);display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:9px;font-size:14px;font-weight:500;color:var(--text);text-decoration:none;font-family:inherit}",
+      "a.camp-op:hover,a.camp-op:focus-visible{background:var(--surface-2);outline:none}",
+      "a.camp-op.on{background:var(--camp-tint,var(--citrus-tint));font-weight:600}",
+      ".camp-op .pt{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}",
+      ".camp-op .ck{flex:none;margin-left:auto;width:15px;height:15px;color:var(--text-2)}",
+      ".camp-op.off{opacity:.45;cursor:default}",
+      "@keyframes pj-entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}",
+      "body.pj-entra .hero ~ .wrap{animation:pj-entra .32s ease both}",
+      "@media (max-width:760px){.mark-row .camp-sel{order:3;width:100%;margin:0}}",
+      "@media (prefers-reduced-motion:reduce){.camp-sel,.camp-punto,.camp-sel .nav-caret{transition:none}body.pj-entra .hero ~ .wrap{animation:none}}",
+    ].join("\n");
+    document.head.appendChild(estilo);
+  }
+
+  // ---- las campañas de la lista: mismo orden y colores que las tarjetas del tablero (allí además van las fotos). Solo
+  //      naranja y maracuyá tienen pantallas; las demás aparecen como «Próximamente».
+  const FRUTAS = [
+    { slug: NAR, nombre: "Naranja", color: "var(--citrus)", pantallas: true },
+    { slug: MAR, nombre: "Maracuyá", color: "#EDC531", pantallas: true },
+    { slug: "fresa", nombre: "Fresa", color: "#E0404F" },
+    { slug: "mango", nombre: "Mango", color: "#F2C230" },
+    { slug: "kion", nombre: "Kion", color: "#C9A36A" },
+    { slug: "pina", nombre: "Piña", color: "#F0C419" },
+    { slug: "sandia", nombre: "Sandía", color: "#58C26A" },
+    { slug: "durazno", nombre: "Durazno", color: "#F2A07A" },
+  ];
+  const ICONO_OK = '<svg class="ck" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+
+  // ---- el botón del encabezado (un solo elemento que se conserva de una página a otra) y su lista (vive en el <body>, también se conserva)
+  let sel = null, menu = null;
+  function ponerEtiqueta(campana) {
+    const mar = campana === MAR;
+    sel.dataset.on = campana;
+    sel.querySelector("b").textContent = mar ? "Maracuyá" : "Naranja";
+    sel.setAttribute("aria-label", `Campaña ${mar ? "Maracuyá" : "Naranja"}: cambiar de campaña`);
+  }
+  function actualizarInterruptor() { ponerEtiqueta(enMaracuya() ? MAR : NAR); }
+
+  function pintarMenu() {
+    const foco = menu.contains(document.activeElement) ? document.activeElement.dataset.campana : null;
+    const mar = enMaracuya();
+    menu.innerHTML = FRUTAS.map((f) => {
+      if (!f.pantallas) return `<span class="camp-op off" role="menuitem" aria-disabled="true" aria-label="${f.nombre}, próximamente" title="Próximamente" style="--c:${f.color}"><span class="pt"></span>${f.nombre}</span>`;
+      const actual = (f.slug === MAR) === mar;
+      return `<a class="camp-op${actual ? " on" : ""}" role="menuitem" href="${actual ? paginaActual() : paginaPar(f.slug === MAR)}" data-campana="${f.slug}" style="--c:${f.color}"${actual ? ' aria-current="true"' : ""}>` +
+        `<span class="pt"></span>${f.nombre}${actual ? ICONO_OK : ""}</a>`;
+    }).join("");
+    if (foco) { const a = menu.querySelector(`[data-campana="${foco}"]`); if (a) a.focus(); }
+  }
+  const menuAbierto = () => !!menu && !menu.hidden;
+  const fuera = (ev) => { if (!menu.contains(ev.target) && !sel.contains(ev.target)) cerrarMenu(); };
+  const alDesplazar = (ev) => { if (!menu.contains(ev.target)) cerrarMenu(); };
+  function cerrarMenu() {
+    if (!menuAbierto()) return;
+    menu.hidden = true;
+    sel.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", fuera, true);
+    document.removeEventListener("scroll", alDesplazar, true);
+    window.removeEventListener("resize", cerrarMenu);
+  }
+  function crearMenu() {
+    const m = document.createElement("div");
+    m.id = "campMenu";
+    m.className = "camp-menu";
+    m.hidden = true;
+    m.setAttribute("role", "menu");
+    m.setAttribute("aria-label", "Campañas");
+    m.setAttribute("data-pj-keep", "");                  // sobrevive al cambio de página (lo demás del <body> se reemplaza)
+    m.addEventListener("click", (ev) => {
+      const a = ev.target.closest("a.camp-op[data-campana]");
+      if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;      // «Ver todas las campañas» y los clics con teclas navegan solos
+      ev.preventDefault();
+      elegir(a.dataset.campana);
+    });
+    m.addEventListener("keydown", (ev) => {
+      const items = [...m.querySelectorAll("a[role=menuitem]")];
+      const i = items.indexOf(document.activeElement);
+      if (ev.key === "ArrowDown") { ev.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (ev.key === "ArrowUp") { ev.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (ev.key === "Home") { ev.preventDefault(); items[0].focus(); }
+      else if (ev.key === "End") { ev.preventDefault(); items[items.length - 1].focus(); }
+      else if (ev.key === "Escape") { ev.preventDefault(); cerrarMenu(); sel.focus(); }
+      else if (ev.key === "Tab") cerrarMenu();
+    });
+    document.body.appendChild(m);
+    return m;
+  }
+  function abrirMenu(enfocar) {
+    if (!menu) menu = crearMenu();
+    precargarPar();
+    pintarMenu();
+    menu.hidden = false;
+    sel.setAttribute("aria-expanded", "true");
+    const r = sel.getBoundingClientRect();
+    menu.style.top = Math.round(r.bottom + 8) + "px";
+    const ancho = menu.getBoundingClientRect().width;
+    menu.style.left = Math.max(8, Math.min(Math.round(r.left), document.documentElement.clientWidth - ancho - 8)) + "px";
+    // al ser globales, se registran sin pasar por el anotador de la página (la lista no es de ninguna página)
+    _agregar.call(document, "pointerdown", fuera, true);
+    _agregar.call(document, "scroll", alDesplazar, true);
+    _agregar.call(window, "resize", cerrarMenu);
+    if (enfocar) (menu.querySelector("a.on") || menu.querySelector("a[role=menuitem]")).focus();
+  }
+  function crearInterruptor() {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "camp-sel";
+    el.setAttribute("aria-haspopup", "menu");
+    el.setAttribute("aria-expanded", "false");
+    el.setAttribute("aria-controls", "campMenu");
+    el.innerHTML = '<span class="camp-punto" aria-hidden="true"></span><span class="camp-sel-txt"><small>Campaña</small><b></b></span>' +
+      '<svg class="nav-caret" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    el.addEventListener("click", (ev) => { if (menuAbierto()) cerrarMenu(); else abrirMenu(ev.detail === 0); });      // detail 0: se abrió con el teclado
+    el.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowDown") { ev.preventDefault(); if (!menuAbierto()) abrirMenu(true); else menu.querySelector("a.on, a[role=menuitem]").focus(); }
+      else if (ev.key === "Escape") cerrarMenu();
+    });
+    el.addEventListener("pointerenter", precargarPar);
+    el.addEventListener("focus", precargarPar);
+    return el;
+  }
+  function montarInterruptor() {
+    const fila = document.querySelector(".hero .mark-row");
+    if (!fila) return;
+    inyectarCss();
+    if (!sel) sel = crearInterruptor();
+    actualizarInterruptor();
+    if (sel.parentNode !== fila) fila.insertBefore(sel, fila.children[1] || null);
+  }
+  document.addEventListener("DOMContentLoaded", montarInterruptor);
+
+  // ---- páginas de la otra campaña: se piden por adelantado (al estar quieto el usuario y al acercarse al interruptor)
+  const cache = new Map();      // ruta → {t, txt}
+  const VIGENCIA_MS = 5 * 60 * 1000;
+  async function traer(ruta) {
+    const guardada = cache.get(ruta);
+    if (guardada && Date.now() - guardada.t < VIGENCIA_MS) return guardada.txt;
+    const ctl = new AbortController();
+    const plazo = setTimeout(() => ctl.abort(), 25000);
+    try {
+      const res = await fetch(ruta, { credentials: "same-origin", signal: ctl.signal });
+      if (!res.ok || res.redirected) return null;        // sin sesión (redirige al login) o error: que navegue el navegador
+      const txt = await res.text();
+      cache.set(ruta, { t: Date.now(), txt });
+      return txt;
+    } catch (e) { return null; } finally { clearTimeout(plazo); }
+  }
+  function precargarPar() {
+    if (navigator.connection && navigator.connection.saveData) return;
+    const ruta = paginaPar(!enMaracuya());
+    if (!cache.has(ruta)) traer(ruta);
+  }
+  window.addEventListener("load", () => setTimeout(() => (window.requestIdleCallback || setTimeout)(precargarPar), 1500));
+
+  // ---- lo que una página deja «colgado» (oyentes globales y temporizadores) se anota para soltarlo al cambiar de página
+  const oyentes = [], intervalos = new Set();
+  let anotando = false, interno = false;
+  const _agregar = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (tipo, fn, op) {
+    if (anotando && (this === window || this === document || this === document.body || this === document.documentElement)) oyentes.push([this, tipo, fn, op]);
+    return _agregar.call(this, tipo, fn, op);
+  };
+  const _intervalo = window.setInterval;
+  window.setInterval = function (...a) {
+    const id = _intervalo.apply(window, a);
+    if (anotando && !interno) intervalos.add(id);
+    return id;
+  };
+  window.__sinAnotarIntervalo = (fn) => { interno = true; try { return fn(); } finally { interno = false; } };   // lo usa el aviso de conexión
+  function soltarPagina() {
+    for (const [t, tipo, fn, op] of oyentes) t.removeEventListener(tipo, fn, op);
+    oyentes.length = 0;
+    intervalos.forEach((id) => clearInterval(id));
+    intervalos.clear();
+  }
+
+  // ---- aplicar una página en el mismo documento
+  const esperarCarga = (n) => new Promise((ok) => { n.onload = n.onerror = ok; });
+  async function ponerCabecera(doc) {
+    document.title = doc.title;
+    document.head.querySelectorAll("style:not([data-keep])").forEach((s) => s.remove());
+    const yaEsta = (href) => [...document.head.querySelectorAll("link[rel='stylesheet']")].some((l) => (l.getAttribute("href") || "").split("?")[0] === href.split("?")[0]);
+    const espera = [];
+    doc.head.querySelectorAll("link[rel='stylesheet']").forEach((l) => {
+      const href = l.getAttribute("href");
+      if (!href || yaEsta(href)) return;
+      const nuevo = document.createElement("link");
+      nuevo.rel = "stylesheet"; nuevo.href = href;
+      espera.push(esperarCarga(nuevo));
+      document.head.appendChild(nuevo);
+    });
+    doc.head.querySelectorAll("style").forEach((s) => document.head.appendChild(document.importNode(s, true)));
+    await Promise.race([Promise.all(espera), _espera(4000)]);
+  }
+  const scriptsCargados = new Set([...document.scripts].filter((x) => x.src).map((x) => new URL(x.src, location.href).pathname));   // lo que ya corrió no se vuelve a correr
+  async function correrScripts(lista) {
+    for (const s of lista) {
+      if (s.src) {
+        const ruta = new URL(s.src, location.href).pathname;
+        if (scriptsCargados.has(ruta)) continue;
+        scriptsCargados.add(ruta);
+        const nuevo = document.createElement("script");
+        nuevo.src = s.src;
+        const listo = esperarCarga(nuevo);
+        document.body.appendChild(nuevo);
+        await listo;
+        continue;
+      }
+      const codigo = s.textContent;
+      const estricto = /^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/|\s)*["']use strict["']/.test(codigo);
+      const nuevo = document.createElement("script");
+      // dentro de un bloque { } para que sus const/let/function no choquen con los de la página anterior
+      nuevo.textContent = (estricto ? '"use strict";' : "") + "{\n" + codigo + "\n}";
+      document.body.appendChild(nuevo);
+      nuevo.remove();
+    }
+  }
+  let enCurso = 0;
+  let ruta_actual = location.pathname;
+  async function ir(ruta, { empujar = true, animar = true } = {}) {
+    cerrarMenu();
+    const mia = ++enCurso;
+    const txt = await traer(ruta);
+    if (mia !== enCurso) return true;                  // otra petición más reciente tomó el relevo
+    if (txt === null) return false;
+    const doc = new DOMParser().parseFromString(txt, "text/html");
+    if (doc.querySelector("[onclick],[onchange],[oninput],[onsubmit]") || !doc.body) return false;
+    const scripts = [...doc.body.querySelectorAll("script")].map((s) => ({ src: s.getAttribute("src") ? new URL(s.getAttribute("src"), location.origin + ruta).href : "", textContent: s.textContent }));
+    doc.body.querySelectorAll("script").forEach((s) => s.remove());
+
+    soltarPagina();
+    await ponerCabecera(doc);
+    if (mia !== enCurso) return true;
+    document.body.className = doc.body.className;
+    for (const k of Object.keys(document.body.dataset)) delete document.body.dataset[k];
+    for (const [k, v] of Object.entries(doc.body.dataset)) document.body.dataset[k] = v;
+    const estiloBody = doc.body.getAttribute("style");
+    if (estiloBody) document.body.setAttribute("style", estiloBody); else document.body.removeAttribute("style");
+    const conservar = [...document.body.children].filter((n) => n.id === "barraSinConexion" || n.id === "avisosGlobales" || n.hasAttribute("data-pj-keep"));
+    document.body.replaceChildren(...[...doc.body.childNodes].map((n) => document.adoptNode(n)), ...conservar);
+    if (empujar) history.pushState({ pj: 1 }, "", ruta);
+    ruta_actual = location.pathname;
+
+    let fallo = false;
+    const alError = () => { fallo = true; };
+    window.addEventListener("error", alError);
+    try { await correrScripts(scripts); } catch (e) { fallo = true; }
+    window.removeEventListener("error", alError);
+    if (fallo) { location.replace(ruta); return true; }
+    document.dispatchEvent(new Event("DOMContentLoaded"));      // los bloques de app.js (menús, pie, interruptor) se arman de nuevo
+    window.scrollTo(0, 0);
+    if (animar) { document.body.classList.add("pj-entra"); setTimeout(() => document.body.classList.remove("pj-entra"), 400); }
+    precargarPar();
+    return true;
+  }
+
+  async function elegir(campana) {
+    cerrarMenu();
+    if ((campana === MAR) === enMaracuya()) return;
+    const haciaMaracuya = campana === MAR;
+    const ruta = paginaPar(haciaMaracuya);
+    ponerEtiqueta(campana);                             // el nombre y el color del botón cambian ya
+    document.body.classList.toggle("camp-my", haciaMaracuya);
+    const hecho = await ir(ruta);
+    if (!hecho) location.href = ruta;
+  }
+
+  // atrás / adelante entre páginas que se cambiaron sin recargar
+  window.addEventListener("popstate", async () => {
+    if (location.pathname === ruta_actual) return;       // el mismo documento (p. ej. una búsqueda con ?q=): lo maneja la propia página
+    const hecho = await ir(paginaActual(), { empujar: false, animar: false });
+    if (!hecho) location.reload();
+  });
+
+  anotando = true;      // de aquí en adelante, lo que registre la página se anota para poder soltarlo
 })();
