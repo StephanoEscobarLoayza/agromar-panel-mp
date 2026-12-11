@@ -510,7 +510,7 @@ def sincronizar_excel(engine, contenido: bytes, actualizar: bool, simular: bool)
     except Exception:
         raise HTTPException(status_code=400, detail="No se pudo leer el archivo. Suba el Excel de producción de maracuyá (.xlsx), sin contraseña.")
     if not corridas:
-        raise HTTPException(status_code=400, detail="El archivo no tiene ninguna hoja de corrida de maracuyá (se esperan hojas llamadas, por ejemplo, «15-mayo-jcc my»).")
+        raise HTTPException(status_code=400, detail="El archivo no tiene ninguna hoja de corrida de maracuyá. Las hojas deben llamarse, por ejemplo, «15-mayo-jcc my».")
     with engine.connect() as conn:
         tx = conn.begin()
         try:

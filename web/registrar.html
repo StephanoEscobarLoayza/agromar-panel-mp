@@ -366,7 +366,7 @@ function renderCamposOrigen() {
     const binesSaldo = lote.bines_saldo !== null ? Number(lote.bines_saldo) : null;
     cont.innerHTML = `
       <div class="hint-line" style="margin-bottom:8px">${kgPorBin.toFixed(2)} kg por bin · hay ${binesSaldo !== null ? fmtInt(binesSaldo) : "—"} bines ahora</div>
-      <div class="field"><label>Bines que quedan (cuente los que se observan, después de este consumo)</label><input type="number" id="binesQuedan" min="0" max="${binesSaldo ?? 9999}" step="1" placeholder="Ej. 42"></div>
+      <div class="field"><label>Bines que quedan</label><div class="hint-line" style="margin:-2px 0 6px">Cuente los que se observan, después de este consumo.</div><input type="number" id="binesQuedan" min="0" max="${binesSaldo ?? 9999}" step="1" placeholder="Ej. 42"></div>
       <div class="suggested" style="margin:8px 0"><b>Consumo calculado:</b> <span id="binesConsumidosCalc">—</span> bines · <span id="pesoSugerido" class="num">—</span> kg</div>
       <div class="field"><label>Kg a registrar (ajuste si difiere del sugerido)</label><input type="number" id="kg" min="0" max="${saldo}" step="0.01" value="0"></div>
       <div class="field"><label>% Descuento a brix 10.5°B (opcional)</label><input type="number" id="descuento" min="0" max="100" step="0.1" placeholder="Ej. 3"></div>

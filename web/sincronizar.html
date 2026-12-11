@@ -161,7 +161,7 @@ btn.addEventListener("click", async () => {
     resultado.innerHTML = `
       <div class="msg ok">
         Sincronización completada: ${r.insertados} lotes nuevos y ${r.actualizados} actualizados
-        ${r.omitidos ? `, ${r.omitidos} aún sin peso (se incorporan automáticamente cuando se registre el peso)` : ""}.
+        ${r.omitidos ? `, ${r.omitidos} aún sin peso; se incorporan solos cuando se registre el peso` : ""}.
       </div>`;
     cargarEstadoAuto();
   } catch (e) {

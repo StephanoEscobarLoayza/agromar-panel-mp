@@ -87,7 +87,8 @@
         </div>
 
         <div class="field" id="campoTambien" style="display:none">
-          <label>Esta parada también afectó a <span class="hint-line" style="display:inline">(corridas en paralelo: se escribe una sola vez y aparece en cada una, en su registro y en su PDF)</span></label>
+          <label>Esta parada también afectó a</label>
+          <div class="hint-line" style="margin:-2px 0 8px">Marque las corridas que trabajaban en paralelo. La parada se escribe una sola vez y aparece en el registro y en el PDF de cada una.</div>
           <div class="chips-lotes" id="tambienCorridas"></div>
         </div>
 
@@ -97,7 +98,7 @@
             <div class="field"><label for="caudal">Caudal de trabajo <span style="font-weight:400;color:var(--text-muted)">(opcional)</span></label><input type="number" id="caudal" min="0" step="any" inputmode="decimal" placeholder="Ej. 5000" autocomplete="off"></div>
             <div class="field"><label for="caudalUnidad">Unidad</label><select id="caudalUnidad"><option value="kg/h">kg/h</option><option value="L/h">L/h</option><option value="m³/h">m³/h</option><option value="L/min">L/min</option></select></div>
           </div>
-          <p class="hint-line">Completa el área, el tipo, el equipo, el responsable y los textos según la corrida (y las corridas en paralelo marcadas). Si indica el caudal, queda escrito en la descripción. Puede corregir lo que quiera antes de registrar.</p>
+          <p class="hint-line">Completa el área, el tipo, el equipo, el responsable y los textos según la corrida y las corridas en paralelo marcadas. Si indica el caudal, queda escrito en la descripción. Puede corregir lo que quiera antes de registrar.</p>
         </div>
 
         <div class="two-col">
@@ -131,7 +132,7 @@
     <div class="section-head"><h2>Descargar paradas por período</h2></div>
     <div class="panel">
       <div class="form-body">
-        <p class="hint-line">Libro de Excel con un tablero de indicadores y gráficos (pareto de causas, áreas, tendencia, turnos, equipos y más), una hoja de datos lista para tablas dinámicas y el detalle completo, de cualquier corrida y entre las fechas que elija.</p>
+        <p class="hint-line">Libro de Excel con un tablero de indicadores y gráficos: pareto de causas, áreas, tendencia, turnos y equipos. Incluye una hoja de datos lista para tablas dinámicas y el detalle completo, de cualquier corrida y entre las fechas que elija.</p>
         <div class="chips" style="margin-bottom:2px">
           <button type="button" class="chip-filter" data-preset="semana">Esta semana</button>
           <button type="button" class="chip-filter" data-preset="mes">Este mes</button>

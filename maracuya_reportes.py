@@ -183,7 +183,7 @@ def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, parada
         story.append(tabla(["Producto", "Detalle", "Kg"], salidas, [70 * mm, 74 * mm, 24 * mm], align_derecha_desde=2))
         if corrida.get("codigo_lote_pt"):
             story.append(Spacer(1, 2 * mm))
-            story.append(Paragraph(f"Código del lote de producto terminado: {corrida['codigo_lote_pt']} (cada tambor lleva ese código y su número).", style_footnote))
+            story.append(Paragraph(f"Código del lote de producto terminado: {corrida['codigo_lote_pt']}. Cada tambor lleva ese código y su número.", style_footnote))
 
     if mediciones:
         story.append(Spacer(1, 8 * mm))
@@ -253,7 +253,7 @@ def generar_reporte_periodo_pdf(d: dict) -> bytes:
     if corridas:
         story.append(Spacer(1, 4 * mm))
         story.append(Paragraph(
-            "El rendimiento del período se pondera por la MP de cada corrida (no es un promedio de porcentajes) y solo cuenta las corridas "
+            "El rendimiento del período se pondera por la MP de cada corrida, no es un promedio de porcentajes, y solo cuenta las corridas "
             "que tienen producto terminado. En la tabla de corridas se muestra el de cada una.", style_footnote))
 
     def tipo_de(c):
@@ -306,7 +306,7 @@ def generar_reporte_periodo_pdf(d: dict) -> bytes:
         story.append(tabla(["Corrida", "Fecha", "Tipo", "MP kg", "PT kg", "Rend."], filas,
                            [44 * mm, 23 * mm, 16 * mm, 46 * mm, 22 * mm, 20 * mm], align_derecha_desde=4))
         story.append(Spacer(1, 2 * mm))
-        story.append(Paragraph("La barra de «MP kg» lleva el color del tipo de proceso (mismos colores que en Dashboards).", style_footnote))
+        story.append(Paragraph("La barra de «MP kg» lleva el color del tipo de proceso, con los mismos colores que en Dashboards.", style_footnote))
     else:
         story.append(Paragraph("Ninguna corrida en este período.", style_footnote))
 

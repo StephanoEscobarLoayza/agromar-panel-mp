@@ -216,7 +216,7 @@ def generar_reporte_periodo_pdf(desde, hasta, corridas, productos, proveedores, 
             [44 * mm, 23 * mm, 22 * mm, 46 * mm, 20 * mm, 16 * mm], align_derecha_desde=4,
         ))
         story.append(Spacer(1, 2 * mm))
-        story.append(Paragraph("La barra de «MP kg» lleva el color del tipo de proceso (mismos colores que en Dashboards).", style_footnote))
+        story.append(Paragraph("La barra de «MP kg» lleva el color del tipo de proceso, con los mismos colores que en Dashboards.", style_footnote))
     else:
         story.append(Paragraph("Ninguna corrida en este período.", style_footnote))
 

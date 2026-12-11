@@ -425,7 +425,7 @@ function corridaCard(c) {
           <div class="two-col">
             <select id="prod-tipo-${c.id}">
               <option value="salida" selected>Producto de salida (lo produjo esta corrida)</option>
-              <option value="entrada">Insumo de entrada (ingresó a la corrida desde una fuente externa, ej. para subir Brix)</option>
+              <option value="entrada">Insumo de entrada: ingresó a la corrida desde una fuente externa, por ejemplo para subir el Brix</option>
             </select>
             <select id="prod-cat-${c.id}" aria-label="Producto">${htmlOpcionesProducto("salida", c.tipo_proceso)}</select>
           </div>

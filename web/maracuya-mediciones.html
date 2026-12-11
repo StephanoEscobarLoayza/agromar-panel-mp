@@ -291,7 +291,7 @@ function renderComparacion(lotes, medidas) {
   const delta = brixMed - est.brix;
   comparacionDiv.innerHTML = `<div class="panel" style="margin-top:0">
       <div class="two-col" style="padding:18px 20px 4px"><div>${bloqueEstimado}</div><div>${bloqueMedido}</div></div>
-      <div class="hint-line" style="padding:8px 20px 18px">El Brix final medido sale <b>${Math.abs(delta).toFixed(2)} puntos ${delta >= 0 ? "por encima" : "por debajo"}</b> del Brix de recepción de los lotes (no es una falla: el tanque lleva ajustes y enjuague).</div>
+      <div class="hint-line" style="padding:8px 20px 18px">El Brix final medido sale <b>${Math.abs(delta).toFixed(2)} puntos ${delta >= 0 ? "por encima" : "por debajo"}</b> del Brix de recepción de los lotes. No es una falla: el tanque lleva ajustes y enjuague.</div>
     </div>`;
 }
 

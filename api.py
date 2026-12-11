@@ -825,7 +825,7 @@ def _insertar_lote_reproceso(conn, numero: int, proveedor: str, fecha, kg: float
     if conn.execute(text("SELECT 1 FROM lotes WHERE numero IN (:n, :d)"), {"n": numero, "d": derivado}).scalar():
         raise HTTPException(
             status_code=409,
-            detail=f"El número {numero} ya lo usa otro lote. Elija uno que no esté en la lista de lotes (por ejemplo, el código que traía el lote observado).",
+            detail=f"El número {numero} ya lo usa otro lote. Elija uno que no esté en la lista de lotes, por ejemplo el código que traía el lote observado.",
         )
     ratio = round(brix / acidez, 2) if brix and acidez else None
     conn.execute(

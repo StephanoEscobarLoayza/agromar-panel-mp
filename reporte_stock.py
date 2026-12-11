@@ -169,7 +169,7 @@ def generar_reporte_stock_pdf(lotes: list) -> bytes:
 
     story.append(Spacer(1, 10 * mm))
     story.append(Paragraph(
-        "Cálculo en vivo (peso neto menos lo ya asignado a corridas). El conteo físico real de la MP se hace al cierre. "
+        "Cálculo en vivo: peso neto menos lo ya asignado a corridas. El conteo físico real de la MP se hace al cierre. "
         "Solo se cuentan lotes \"En proceso\" o \"En espera\".",
         style_footnote,
     ))
