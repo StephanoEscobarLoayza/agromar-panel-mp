@@ -175,5 +175,47 @@ class Paradas(unittest.TestCase):
         self.assertEqual(r["kpis"]["n_paradas"], 1)
 
 
+def lote(num, fecha, prov="Agro S.A.C.", proc="Piura", neto=1000.0, con=950.0, brix=14.0, **extra):
+    x = {"numero": num, "fecha_ingreso": fecha, "proveedor": prov, "procedencia": proc, "neto_kg": neto, "con_dscto_kg": con,
+         "brix_recepcion": brix, "corridas": 1, "ultima": {"fecha": fecha or "2026-03-01", "nombre": "01-Mar-JCC"}}
+    x.update(extra)
+    return x
+
+
+class LotesRecibidos(unittest.TestCase):
+    LIM = {"primera": "2026-02-01", "ultima": "2026-03-31", "hoy": "2026-04-01"}
+
+    def test_totales_brix_ponderado_y_descuento(self):
+        ls = [lote(1, "2026-02-10", neto=1000, con=900, brix=14), lote(2, "2026-02-11", neto=3000, con=2850, brix=10)]
+        r = md.armar_lotes(ls, date(2026, 2, 1), date(2026, 2, 28), self.LIM)["recibida"]
+        self.assertEqual((r["lotes"], r["kg"], r["con_dscto_kg"]), (2, 4000.0, 3750.0))
+        self.assertAlmostEqual(r["brix"], 11.0)                 # (14*1000 + 10*3000) / 4000
+        self.assertAlmostEqual(r["dscto_pct"], 6.25)
+
+    def test_solo_cuentan_los_lotes_del_periodo_y_se_compara_con_el_anterior(self):
+        ls = [lote(1, "2026-01-20"), lote(2, "2026-02-10"), lote(3, "2026-02-20"), lote(4, "2026-03-20")]
+        r = md.armar_lotes(ls, date(2026, 2, 1), date(2026, 2, 28), self.LIM)
+        self.assertEqual(r["recibida"]["lotes"], 2)
+        self.assertEqual(r["recibida_anterior"]["lotes"], 1)
+        self.assertEqual([x["numero"] for x in r["lotes"]], [3, 2])       # los más recientes primero
+
+    def test_sin_fecha_de_ingreso_usa_la_ultima_corrida(self):
+        ls = [lote(1, None, ultima={"fecha": "2026-02-15", "nombre": "15-Feb-JCC"})]
+        r = md.armar_lotes(ls, date(2026, 2, 1), date(2026, 2, 28), self.LIM)
+        self.assertEqual(r["recibida"]["lotes"], 1)
+
+    def test_el_mismo_proveedor_escrito_distinto_se_suma(self):
+        ls = [lote(1, "2026-02-10", prov="Agro S.A.C."), lote(2, "2026-02-11", prov="AGRO SAC"), lote(3, "2026-02-12", prov="Otro")]
+        r = md.armar_lotes(ls, date(2026, 2, 1), date(2026, 2, 28), self.LIM)
+        self.assertEqual(r["proveedores"][0]["lotes"], 2)
+        self.assertEqual(len(r["proveedores"]), 2)
+
+    def test_sin_lotes_no_falla(self):
+        r = md.armar_lotes([], date(2026, 2, 1), date(2026, 2, 28), {"primera": None, "ultima": None, "hoy": "2026-04-01"})
+        self.assertEqual(r["recibida"]["lotes"], 0)
+        self.assertIsNone(r["recibida"]["brix"])
+        self.assertIsNone(r["recibida_anterior"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -51,6 +51,12 @@
 <div class="wrap dv" style="margin-top:-36px;position:relative;z-index:2">
   <div class="dv-filtros" id="filtros">
     <div class="dv-fila">
+      <div class="dv-vistas" id="vistas" role="group" aria-label="Pantalla">
+        <button type="button" data-vista="produccion" aria-pressed="true">Producción</button>
+        <button type="button" data-vista="lotes" aria-pressed="false">Lotes recibidos</button>
+      </div>
+    </div>
+    <div class="dv-fila">
       <span class="dv-fila-etq">Período</span>
       <div class="dv-chips" id="gPeriodo" role="group" aria-label="Período"></div>
     </div>
@@ -59,7 +65,7 @@
       <label>Hasta<input type="date" id="fHasta"></label>
       <button type="button" class="dv-btn primario" id="bAplicar">Aplicar</button>
     </div>
-    <div class="dv-fila">
+    <div class="dv-fila" id="filaTipos">
       <span class="dv-fila-etq">Tipo de proceso</span>
       <div class="dv-chips" id="gTipos" role="group" aria-label="Tipo de proceso"></div>
     </div>
@@ -106,7 +112,7 @@ Campanas.rotular("maracuya", "Maracuyá");
 (function () {
 const { dvConfig, colorTipo, el, fmtPct, fmtDia, fmtRango, aIso, sumarDias, parteIso, tituloBloque, tipFila, iniciarTip,
   etiquetasDeComparacion, delta, chipDelta, sparkline, tarjeta, panel, panelConTabla, leyenda, vacio, dibujarColumnas,
-  barrasHorizontales, tablaOrdenable, fmtMin } = DV;
+  barrasHorizontales, tablaOrdenable, fmtMin, dec } = DV;
 
 // Dashboards de la campaña maracuyá. El servidor entrega los números ya agregados (/api/maracuya/dashboard); aquí solo se
 // dibujan. Todo el texto que viene de la base se inserta con textContent (nunca como HTML).
@@ -123,9 +129,10 @@ const PRESETS = [
   { id: "mes_ant", etq: "Mes anterior" }, { id: "campana", etq: "Campaña" }, { id: "custom", etq: "Personalizado" },
 ];
 const CLAVE = "dv_my_estado";
-const estado = { preset: "campana", desde: null, hasta: null, tipo: null };
+const estado = { vista: "produccion", preset: "campana", desde: null, hasta: null, tipo: null };
 try {
   const g = JSON.parse(localStorage.getItem(CLAVE) || "null");
+  if (g && ["produccion", "lotes"].includes(g.vista)) estado.vista = g.vista;
   if (g && PRESETS.some((p) => p.id === g.preset)) estado.preset = g.preset;
   if (g && g.preset === "custom" && /^\d{4}-\d{2}-\d{2}$/.test(g.desde || "") && /^\d{4}-\d{2}-\d{2}$/.test(g.hasta || "")) { estado.desde = g.desde; estado.hasta = g.hasta; }
   else if (estado.preset === "custom") estado.preset = "campana";
@@ -152,6 +159,8 @@ const metaHora = document.getElementById("metaHora");
 let ticket = 0, dibujables = [], ultimoDato = null;
 
 function pintarFiltros() {
+  document.querySelectorAll("#vistas button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vista === estado.vista)));
+  document.getElementById("filaTipos").hidden = estado.vista !== "produccion";
   document.getElementById("gPeriodo").replaceChildren(...PRESETS.map((p) => el("button", {
     type: "button", class: "dv-chip", "aria-pressed": String(p.id === estado.preset), onclick: () => elegirPreset(p.id),
   }, p.etq)));
@@ -187,6 +196,12 @@ document.getElementById("bAplicar").addEventListener("click", () => {
   estado.desde = d; estado.hasta = h;
   guardarEstado(); cargar();
 });
+function elegirVista(v) {
+  if (estado.vista === v) return;
+  estado.vista = v; ultimoDato = null;
+  guardarEstado(); pintarFiltros(); cargar();
+}
+document.querySelectorAll("#vistas button").forEach((b) => b.addEventListener("click", () => elegirVista(b.dataset.vista)));
 document.getElementById("bActualizar").addEventListener("click", () => cargar());
 
 async function cargar() {
@@ -198,9 +213,9 @@ async function cargar() {
     const r = rangoDelPreset();
     if (r.desde) q.set("desde", r.desde);
     if (r.hasta) q.set("hasta", r.hasta);
-    if (estado.tipo) q.set("tipo", estado.tipo);
+    if (estado.vista === "produccion" && estado.tipo) q.set("tipo", estado.tipo);
     const camp = Campanas.consulta("maracuya");                       // solo las corridas de la campaña elegida
-    const datos = await apiGet(`/api/maracuya/dashboard?${q}${camp ? "&" + camp : ""}`);
+    const datos = await apiGet(`/api/maracuya/dashboard${estado.vista === "lotes" ? "/lotes" : ""}?${q}${camp ? "&" + camp : ""}`);
     if (mi !== ticket) return;
     ultimoDato = datos;
     dibujar(datos);
@@ -221,7 +236,7 @@ function dibujar(d) {
   etiquetasDeComparacion(d.periodo.dias);
   metaComp.textContent = d.anterior ? `Comparado con ${refTexto(d.periodo.dias)} (${fmtRango(d.anterior.desde, d.anterior.hasta)})` : "Sin datos anteriores para comparar";
   const pendientes = [];
-  contenido.replaceChildren(...vistaProduccion(d, pendientes));
+  contenido.replaceChildren(...(estado.vista === "lotes" ? vistaLotes(d, pendientes) : vistaProduccion(d, pendientes)));
   dibujables = pendientes;
   dibujables.forEach((p) => p());
 }
@@ -229,6 +244,69 @@ let temporizador = null;
 window.addEventListener("resize", () => { clearTimeout(temporizador); temporizador = setTimeout(() => dibujables.forEach((p) => p()), 150); });
 
 const enlaceCorrida = (r) => `maracuya-trazabilidad.html?q=${encodeURIComponent(r.codigo)}`;
+
+function vistaLotes(d, pend) {
+  const r = d.recibida, ra = d.recibida_anterior, comp = d.anterior ? fmtRango(d.anterior.desde, d.anterior.hasta) : null;
+  if (r.lotes === 0) {
+    return [panel("Sin fruta recibida en este período", null, vacio(`No llegó fruta entre ${fmtRango(d.periodo.desde, d.periodo.hasta)}. Pruebe con «Campaña» para ver todo lo registrado.`))];
+  }
+  const promedio = r.lotes ? r.kg / r.lotes : null, promedioAnt = ra && ra.lotes ? ra.kg / ra.lotes : null;
+  const kpis = el("div", { class: "dv-kpis" },
+    tarjeta({ etiqueta: "MP recibida", valor: fmtKg(r.kg), unidad: "kg", delta: ra ? delta(r.kg, ra.kg, "alto", "%") : null, comparado: comp,
+      nota: "Peso neto de la fruta, antes del descuento", spark: sparkline(d.serie.map((b) => b.kg)) }),
+    tarjeta({ etiqueta: "MP con descuento", valor: fmtKg(r.con_dscto_kg), unidad: "kg", delta: ra && ra.con_dscto_kg ? delta(r.con_dscto_kg, ra.con_dscto_kg, "alto", "%") : null, comparado: comp,
+      nota: "Fruta que se paga, ya descontada" }),
+    tarjeta({ etiqueta: "Lotes recibidos", valor: fmtInt(r.lotes), delta: ra ? delta(r.lotes, ra.lotes, "alto", "%") : null, comparado: comp }),
+    tarjeta({ etiqueta: "Promedio por lote", valor: fmtKg(promedio), unidad: "kg", delta: promedioAnt !== null ? delta(promedio, promedioAnt, "alto", "%") : null, comparado: comp }),
+    tarjeta({ etiqueta: "Brix de recepción", valor: r.brix === null ? "—" : dec(r.brix, 2), unidad: "°Bx", delta: ra && r.brix !== null ? delta(r.brix, ra.brix, "alto", "pts") : null, comparado: comp,
+      nota: "Promedio según los kg de cada lote" }),
+    tarjeta({ etiqueta: "Descuento por fruta", valor: r.dscto_pct === null ? "—" : dec(r.dscto_pct, 2), unidad: "%", delta: ra && r.dscto_pct !== null ? delta(r.dscto_pct, ra.dscto_pct, "bajo", "pts") : null, comparado: comp,
+      nota: "Parte del peso neto que se descuenta" }));
+
+  const buckets = d.serie.map((b) => ({ clave: b.clave, hasta: b.hasta, total: b.kg, partes: [{ id: null, nombre: "MP recibida", color: "var(--forest-2)", valor: b.kg }], extra: [["Lotes", String(b.lotes)]] }));
+  const tiempo = panelConTabla(
+    "MP recibida en el tiempo", `Kg de fruta que llegó por ${d.periodo.gran === "dia" ? "día" : d.periodo.gran === "semana" ? "semana" : "mes"}, según la fecha de ingreso del lote`,
+    (cont) => dibujarColumnas(cont, buckets, { gran: d.periodo.gran, textoValor: (v) => fmtKg(v) + " kg", aria: `MP recibida por ${d.periodo.gran}, ${fmtKg(r.kg)} kg en total` }),
+    { cols: ["Período", "MP recibida (kg)", "Lotes"], filas: d.serie.map((b) => [tituloBloque(b, d.periodo.gran), fmtKg(b.kg), String(b.lotes)]) }, pend);
+
+  const sinNada = (x, f) => (x === null || x === undefined ? "—" : f(x));
+  const colsProv = [
+    { id: "nombre", etq: "Proveedor", asc: true, valor: (x) => x.nombre, celda: (x) => x.nombre },
+    { id: "kg", etq: "MP (kg)", der: true, asc: false, valor: (x) => x.kg, celda: (x, mx) => el("div", { class: "dv-celda-barra" }, el("span", null, fmtKg(x.kg)), el("span", { class: "mini" }, el("i", { style: `width:${Math.max(2, (x.kg / mx) * 100)}%` }))) },
+    { id: "lotes", etq: "Lotes", der: true, asc: false, valor: (x) => x.lotes, celda: (x) => String(x.lotes) },
+    { id: "brix", etq: "Brix", der: true, asc: false, valor: (x) => x.brix, celda: (x) => sinNada(x.brix, (v) => dec(v, 2)) },
+    { id: "dscto", etq: "Descuento", der: true, asc: false, valor: (x) => x.dscto_pct, celda: (x) => sinNada(x.dscto_pct, (v) => dec(v, 2) + " %") },
+  ];
+  const datosProv = d.proveedores.map((x, i) => ({ ...x, id: i, mp_kg: x.kg }));
+  const provs = panel("Proveedores del período", "Fruta recibida y su calidad promedio, según los kg de cada lote · toque un encabezado para ordenar",
+    datosProv.length ? tablaOrdenable(colsProv, datosProv, { col: "kg", asc: false }, 12) : vacio("No llegó fruta en este período."));
+
+  const barras = (lista, vacioTxt) => (lista.length ? (() => {
+    const tot = lista.reduce((s, p) => s + p.kg, 0) || 1;
+    return barrasHorizontales(lista.map((p) => ({
+      etiqueta: p.nombre, sub: `${p.lotes} ${p.lotes === 1 ? "lote" : "lotes"}`, valor: p.kg, texto: fmtKg(p.kg) + " kg", nota: Math.round((p.kg / tot) * 100) + " %", color: "var(--forest-2)",
+      tip: () => { const c = el("div"); c.append(el("div", { class: "dv-tip-tit" }, p.nombre), tipFila(null, "MP recibida", fmtKg(p.kg) + " kg"), tipFila(null, "Lotes", String(p.lotes))); return c; },
+    })), {});
+  })() : vacio(vacioTxt));
+  const proc = panelConTabla("Procedencia de la fruta", "MP recibida por lugar de origen",
+    (cont) => cont.replaceChildren(barras(d.procedencias, "Sin procedencias registradas en este período.")),
+    { cols: ["Procedencia", "Lotes", "MP recibida (kg)"], filas: d.procedencias.map((p) => [p.nombre, String(p.lotes), fmtKg(p.kg)]) }, pend);
+
+  const colsLotes = [
+    { id: "numero", etq: "Lote", asc: false, valor: (x) => x.numero, celda: (x) => "#" + x.numero },
+    { id: "fecha", etq: "Ingreso", asc: false, valor: (x) => x.fecha, celda: (x) => fmtDia(x.fecha) },
+    { id: "prov", etq: "Proveedor", asc: true, valor: (x) => x.proveedor || "", celda: (x) => x.proveedor || "—" },
+    { id: "proc", etq: "Procedencia", asc: true, valor: (x) => x.procedencia || "", celda: (x) => x.procedencia || "—" },
+    { id: "kg", etq: "MP (kg)", der: true, asc: false, valor: (x) => x.neto_kg, celda: (x) => fmtKg(x.neto_kg) },
+    { id: "brix", etq: "Brix", der: true, asc: false, valor: (x) => x.brix, celda: (x) => sinNada(x.brix, (v) => dec(v, 2)) },
+    { id: "corridas", etq: "Corridas", der: true, asc: false, valor: (x) => x.corridas, celda: (x) => String(x.corridas) },
+  ];
+  const datosLotes = d.lotes.map((x) => ({ ...x, id: x.numero, mp_kg: x.neto_kg }));
+  const lotes = panel("Lotes del período", d.total_lotes > d.lotes.length ? `Los ${d.lotes.length} más recientes de ${d.total_lotes} · toque un encabezado para ordenar` : "Los más recientes primero · toque un encabezado para ordenar",
+    tablaOrdenable(colsLotes, datosLotes, { col: "fecha", asc: false }, 12));
+
+  return [kpis, el("div", { class: "dv-g" }, tiempo), el("div", { class: "dv-g g-11" }, provs, proc), lotes];
+}
 
 function vistaProduccion(d, pend) {
   const k = d.kpis, a = d.kpis_anterior, comp = d.anterior ? fmtRango(d.anterior.desde, d.anterior.hasta) : null;

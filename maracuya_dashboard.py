@@ -12,9 +12,9 @@ Aquí no hay acceso a la base: son funciones puras sobre las filas que les pasa 
 import re
 import unicodedata
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
-from dashboard import _min_parada, _serie, _top, granularidad, minutos_de_planta, ventana_anterior      # los períodos, las series y las paradas se calculan igual que en naranja
+from dashboard import _bloques, _inicio_bloque, _min_parada, _serie, _siguiente_bloque, _top, granularidad, minutos_de_planta, ventana_anterior      # los períodos, las series y las paradas se calculan igual que en naranja
 
 TIPOS = ["JSA", "JCC", "JSC"]
 OTRO = "Otro"
@@ -236,4 +236,81 @@ def armar(corridas, entregas, desde: date, hasta: date, tipo, limites: dict, par
             "por_area": _top(paradas_sel, "area_proceso"),
             "por_tipo": _top(paradas_sel, "tipo_parada"),
         },
+    }
+
+
+# ------------------------------------------------------------------------------------------------ fruta recibida (lotes)
+def armar_lotes(lotes, desde: date, hasta: date, limites: dict) -> dict:
+    """Pantalla «Lotes recibidos»: la fruta que llegó en [desde, hasta] y su calidad.
+
+    `lotes`: uno por número de lote (lo que devuelve `lista_lotes`). En maracuyá no hay saldo ni ubicación por lote, así que
+    aquí no hay «stock en planta»: se muestra lo recibido, con su Brix (ponderado por kg) y el descuento aplicado por la fruta.
+    La fecha de un lote es la de su ingreso; si la hoja no la trae, la de la última corrida en que se usó."""
+    filas = []
+    for l in lotes:
+        f = _dia(l.get("fecha_ingreso")) or _dia((l.get("ultima") or {}).get("fecha"))
+        if f is not None:
+            filas.append({**l, "_f": f})
+    ant_desde, ant_hasta = ventana_anterior(desde, hasta)
+    primera = min((x["_f"] for x in filas), default=None)
+    hay_anterior = primera is not None and ant_hasta >= primera
+
+    def recibidos(a, b):
+        return [x for x in filas if a <= x["_f"] <= b]
+
+    def calidad(sel):
+        neto = sum(x.get("neto_kg") or 0.0 for x in sel)
+        con = sum(x.get("con_dscto_kg") or 0.0 for x in sel)
+        pares = [(x["neto_kg"], x["brix_recepcion"]) for x in sel if x.get("brix_recepcion") is not None and x.get("neto_kg")]
+        w = sum(p for p, _ in pares)
+        return {
+            "kg": round(neto, 1), "con_dscto_kg": round(con, 1), "lotes": len(sel),
+            "brix": round(sum(p * b for p, b in pares) / w, 2) if w > 0 else None,
+            "dscto_pct": round((1 - con / neto) * 100, 2) if neto > 0 and con > 0 else None,
+        }
+
+    actual = recibidos(desde, hasta)
+    gran = granularidad(desde, hasta)
+    cubos = {d: {"clave": d.isoformat(), "kg": 0.0, "lotes": 0} for d in _bloques(desde, hasta, gran)}
+    for x in actual:
+        c = cubos.get(_inicio_bloque(x["_f"], gran))
+        if c is not None:
+            c["kg"] += x.get("neto_kg") or 0.0
+            c["lotes"] += 1
+    serie = []
+    for d in sorted(cubos):
+        c = cubos[d]
+        c["kg"] = round(c["kg"], 1)
+        c["hasta"] = min(_siguiente_bloque(d, gran) - timedelta(days=1), hasta).isoformat()
+        serie.append(c)
+
+    def agrupar(campo, limite):
+        grupos, formas = defaultdict(list), defaultdict(lambda: defaultdict(float))
+        for x in actual:
+            nombre = (x.get(campo) or "").strip() or "Sin especificar"
+            k = clave_nombre(nombre)
+            grupos[k].append(x)
+            formas[k][nombre] += x.get("neto_kg") or 0.0
+        salida = [{"nombre": max(formas[k].items(), key=lambda kv: kv[1])[0], **calidad(v)} for k, v in grupos.items()]
+        salida.sort(key=lambda g: g["kg"], reverse=True)
+        return salida[:limite]
+
+    detalle = [{
+        "numero": x["numero"], "fecha": x["_f"].isoformat(), "proveedor": x.get("proveedor"), "procedencia": x.get("procedencia"),
+        "neto_kg": round(x.get("neto_kg") or 0.0, 1), "con_dscto_kg": round(x.get("con_dscto_kg") or 0.0, 1),
+        "brix": x.get("brix_recepcion"), "corridas": x.get("corridas") or 0,
+        "ultima": (x.get("ultima") or {}).get("nombre"),
+    } for x in sorted(actual, key=lambda x: (x["_f"], x["numero"]), reverse=True)]
+
+    return {
+        "periodo": {"desde": desde.isoformat(), "hasta": hasta.isoformat(), "dias": (hasta - desde).days + 1, "gran": gran},
+        "anterior": {"desde": ant_desde.isoformat(), "hasta": ant_hasta.isoformat()} if hay_anterior else None,
+        "limites": limites,
+        "recibida": calidad(actual),
+        "recibida_anterior": calidad(recibidos(ant_desde, ant_hasta)) if hay_anterior else None,
+        "serie": serie,
+        "proveedores": agrupar("proveedor", 12),
+        "procedencias": agrupar("procedencia", 8),
+        "lotes": detalle[:200],
+        "total_lotes": len(detalle),
     }

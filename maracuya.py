@@ -27,7 +27,7 @@ from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
 import maracuya_tanques as _tanques
-from maracuya_dashboard import armar as armar_dashboard, avisos_corrida, clave_nombre, fmt_kg as _fmt_kg, nombre_de_codigo
+from maracuya_dashboard import armar as armar_dashboard, armar_lotes as armar_dashboard_lotes, avisos_corrida, clave_nombre, fmt_kg as _fmt_kg, nombre_de_codigo
 
 _LOCK_DDL = 727002            # serializa la creación de tablas si dos arranques coinciden
 
@@ -433,6 +433,18 @@ def dashboard(conn, desde: Optional[str], hasta: Optional[str], tipo: Optional[s
     return armar_dashboard(corridas, entregas, d, h, tipo, limites, paradas)
 
 
+def dashboard_lotes(conn, desde: Optional[str], hasta: Optional[str], camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None) -> dict:
+    """Pantalla «Lotes recibidos» de Dashboards: la fruta que llegó en el período y su calidad (ver maracuya_dashboard.armar_lotes)."""
+    lotes = lista_lotes(conn, camp_desde, camp_hasta)["lotes"]
+    fechas = [date.fromisoformat((l.get("fecha_ingreso") or (l.get("ultima") or {}).get("fecha"))[:10])
+              for l in lotes if l.get("fecha_ingreso") or (l.get("ultima") or {}).get("fecha")]
+    primera, ultima = (min(fechas), max(fechas)) if fechas else (None, None)
+    hoy = _hoy_peru()
+    d, h = _periodo(desde, hasta, primera, ultima, hoy)
+    limites = {"primera": primera.isoformat() if primera else None, "ultima": ultima.isoformat() if ultima else None, "hoy": hoy.isoformat()}
+    return armar_dashboard_lotes(lotes, d, h, limites)
+
+
 def lista_lotes(conn, camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None) -> dict:
     """Los lotes de fruta de la campaña, uno por número (el mismo lote puede figurar en varias hojas). Una sola consulta."""
     donde_c, par = _donde("c", _ventana(camp_desde, camp_hasta))
@@ -558,6 +570,14 @@ def crear_router(engine) -> APIRouter:
         asegurar_tablas(engine)
         with engine.connect() as conn:
             return dashboard(conn, desde, hasta, tipo, camp_desde, camp_hasta)
+
+    @router.get("/api/maracuya/dashboard/lotes")
+    def panel_lotes(desde: Optional[str] = None, hasta: Optional[str] = None,
+                    camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None):
+        """Dashboards, pantalla «Lotes recibidos»: fruta recibida en el período y su calidad."""
+        asegurar_tablas(engine)
+        with engine.connect() as conn:
+            return dashboard_lotes(conn, desde, hasta, camp_desde, camp_hasta)
 
     @router.get("/api/maracuya/lotes")
     def lotes(camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None):
