@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
+import maracuya_recepcion as _recep
 import maracuya_tanques as _tanques
 from maracuya_dashboard import armar as armar_dashboard, armar_lotes as armar_dashboard_lotes, avisos_corrida, clave_nombre, fmt_kg as _fmt_kg, nombre_de_codigo
 
@@ -433,21 +434,39 @@ def dashboard(conn, desde: Optional[str], hasta: Optional[str], tipo: Optional[s
     return armar_dashboard(corridas, entregas, d, h, tipo, limites, paradas)
 
 
+def _recepcion_de_campana(recepcion: list, c_desde: Optional[date], c_hasta: Optional[date], hoy: date) -> list:
+    """Lotes de la hoja de recepción que corresponden a la campaña elegida. La hoja conectada es la de la campaña en curso, así que en una
+    campaña abierta entran todos sus lotes (aunque la fruta haya llegado unos días antes del primer día de corrida); en una campaña
+    ya finalizada solo entran los que llegaron dentro de sus fechas."""
+    if c_hasta is None or c_hasta >= hoy:
+        return list(recepcion)
+    return [r for r in recepcion if r.get("fecha_ingreso") and (c_desde is None or r["fecha_ingreso"] >= c_desde.isoformat()) and r["fecha_ingreso"] <= c_hasta.isoformat()]
+
+
 def dashboard_lotes(conn, desde: Optional[str], hasta: Optional[str], camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None) -> dict:
     """Pantalla «Lotes recibidos» de Dashboards: la fruta que llegó en el período y su calidad (ver maracuya_dashboard.armar_lotes)."""
     lotes = lista_lotes(conn, camp_desde, camp_hasta)["lotes"]
+    hoy = _hoy_peru()
+    recepcion_todo = _recep.lotes(conn) if conn.execute(text("SELECT to_regclass('public.my_recepcion') IS NOT NULL")).scalar() else []
+    c_desde, c_hasta = _ventana(camp_desde, camp_hasta)
+    recepcion = _recepcion_de_campana(recepcion_todo, c_desde, c_hasta, hoy)
+    stock_vigente = c_hasta is None or c_hasta >= hoy                 # el stock de hoy solo tiene sentido en una campaña que sigue abierta
+    usados = {l["numero"] for l in lotes}
     fechas = [date.fromisoformat((l.get("fecha_ingreso") or (l.get("ultima") or {}).get("fecha"))[:10])
               for l in lotes if l.get("fecha_ingreso") or (l.get("ultima") or {}).get("fecha")]
+    fechas += [date.fromisoformat(r["fecha_ingreso"]) for r in recepcion if r["lote_numero"] not in usados]
     primera, ultima = (min(fechas), max(fechas)) if fechas else (None, None)
-    hoy = _hoy_peru()
     d, h = _periodo(desde, hasta, primera, ultima, hoy)
     limites = {"primera": primera.isoformat() if primera else None, "ultima": ultima.isoformat() if ultima else None, "hoy": hoy.isoformat()}
-    return armar_dashboard_lotes(lotes, d, h, limites)
+    return armar_dashboard_lotes(lotes, d, h, limites, recepcion, hoy, recepcion_todo if stock_vigente else [])
 
 
-def lista_lotes(conn, camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None) -> dict:
-    """Los lotes de fruta de la campaña, uno por número (el mismo lote puede figurar en varias hojas). Una sola consulta."""
-    donde_c, par = _donde("c", _ventana(camp_desde, camp_hasta))
+def lista_lotes(conn, camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None, con_hoja: bool = False) -> dict:
+    """Los lotes de fruta de la campaña, uno por número (el mismo lote puede figurar en varias hojas). Una sola consulta.
+    Con `con_hoja`, se suman los lotes de la hoja de recepción de Google que todavía no están en ninguna corrida (sin corrida, `ultima` es
+    None) y a los demás se les agrega su estado en la hoja."""
+    ventana = _ventana(camp_desde, camp_hasta)
+    donde_c, par = _donde("c", ventana)
     filas = conn.execute(text(f"""
         SELECT l.lote_numero, l.grp, l.fecha_ingreso, l.procedencia, l.distrito, l.proveedor, l.peso_neto_kg, l.peso_con_dscto_kg,
                l.brix_recepcion, l.brix_linea, c.id AS corrida_id, c.fecha, c.hoja, c.codigo_lote_pt, c.tipo_proceso
@@ -484,7 +503,23 @@ def lista_lotes(conn, camp_desde: Optional[str] = None, camp_hasta: Optional[str
         x["brix_linea"] = round(bl / pl, 2) if pl else None
         x["neto_kg"], x["con_dscto_kg"] = round(x["neto_kg"], 3), round(x["con_dscto_kg"], 3)
         salida.append(x)
-    salida.sort(key=lambda x: (x["ultima"]["fecha"], x["numero"]), reverse=True)
+    if con_hoja and conn.execute(text("SELECT to_regclass('public.my_recepcion') IS NOT NULL")).scalar():
+        hoja = _recep.lotes(conn)
+        por_numero = {r["lote_numero"]: r for r in hoja}
+        for x in salida:
+            r = por_numero.get(x["numero"])
+            x.update({"estado": r["estado"], "ubicacion": r["ubicacion"], "saldo_kg": r["saldo_kg"]} if r else {"estado": None, "ubicacion": None, "saldo_kg": None})
+        ya = {x["numero"] for x in salida}
+        for r in _recepcion_de_campana(hoja, ventana[0], ventana[1], _hoy_peru()):
+            if r["lote_numero"] in ya:
+                continue
+            salida.append({
+                "numero": r["lote_numero"], "grp": None, "fecha_ingreso": r["fecha_ingreso"], "procedencia": r["procedencia"], "distrito": None,
+                "proveedor": r["proveedor"], "neto_kg": r["peso_neto_kg"] or 0.0, "con_dscto_kg": 0.0, "corridas": 0, "ultima": None, "tipos": [],
+                "brix_recepcion": r["brix_recepcion"], "brix_linea": None, "estado": r["estado"], "ubicacion": r["ubicacion"],
+                "saldo_kg": r["saldo_kg"], "desde_hoja": True,
+            })
+    salida.sort(key=lambda x: ((x["ultima"] or {}).get("fecha") or x["fecha_ingreso"] or "", x["numero"]), reverse=True)
     return {
         "lotes": salida,
         "resumen": {
@@ -582,8 +617,9 @@ def crear_router(engine) -> APIRouter:
     @router.get("/api/maracuya/lotes")
     def lotes(camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None):
         asegurar_tablas(engine)
+        _recep.asegurar_tablas(engine)
         with engine.connect() as conn:
-            return lista_lotes(conn, camp_desde, camp_hasta)
+            return lista_lotes(conn, camp_desde, camp_hasta, con_hoja=True)
 
     @router.get("/api/maracuya/sync/estado")
     def sync_estado():
@@ -710,8 +746,35 @@ def crear_router(engine) -> APIRouter:
     @router.get("/api/maracuya/lotes/{numero}/ficha")
     def lote_ficha(numero: int):
         asegurar_tablas(engine)
+        _recep.asegurar_tablas(engine)
         with engine.connect() as conn:
             return reg.ficha_lote(conn, numero)
+
+    # ---- hoja de recepción de Google (lotes de fruta; ver maracuya_recepcion.py)
+    class EnlaceRecepcion(BaseModel):
+        enlace: str
+
+    @router.get("/api/maracuya/recepcion")
+    def recepcion_estado():
+        _recep.asegurar_tablas(engine)
+        with engine.connect() as conn:
+            return _recep.estado(conn)
+
+    @router.post("/api/maracuya/recepcion/enlace")
+    async def recepcion_enlace(p: EnlaceRecepcion):
+        """Guarda el enlace de la hoja y la lee de una vez."""
+        _recep.asegurar_tablas(engine)
+        return await run_in_threadpool(_recep.guardar_enlace, engine, p.enlace)
+
+    @router.post("/api/maracuya/recepcion/sync")
+    async def recepcion_sync():
+        return await run_in_threadpool(_recep.sincronizar, engine)
+
+    @router.delete("/api/maracuya/recepcion/enlace")
+    def recepcion_quitar():
+        _recep.asegurar_tablas(engine)
+        _recep.quitar_enlace(engine)
+        return {"ok": True}
 
     # ---- paradas (tiempos muertos de una corrida; ver maracuya_paradas.py)
     import maracuya_paradas as par

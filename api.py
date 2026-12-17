@@ -918,6 +918,23 @@ async def iniciar_sync_periodico():
     asyncio.create_task(_sync_periodico())
 
 
+async def _sync_recepcion_my_periodico():
+    """Hoja de recepción de maracuyá (Google Sheets): se copia sola cada 20 minutos si hay una hoja conectada. Un fallo no detiene nada."""
+    import maracuya_recepcion
+    await asyncio.sleep(90)
+    while True:
+        try:
+            await asyncio.to_thread(maracuya_recepcion.sincronizar_si_hay, engine)
+        except Exception as e:
+            print(f"[sync recepción maracuyá] error: {e}")
+        await asyncio.sleep(SYNC_INTERVAL_SEGUNDOS)
+
+
+@app.on_event("startup")
+async def iniciar_sync_recepcion_my():
+    asyncio.create_task(_sync_recepcion_my_periodico())
+
+
 @app.get("/api/sync/estado")
 def sync_estado():
     """Para que la página muestre 'última sincronización: hace X min' y

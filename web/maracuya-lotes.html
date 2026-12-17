@@ -59,6 +59,7 @@
           <button type="button" class="chip-filter" data-f="JCC">JCC</button>
           <button type="button" class="chip-filter" data-f="JSC">JSC</button>
           <button type="button" class="chip-filter" data-f="varias" id="chipVarias">En varias corridas</button>
+          <button type="button" class="chip-filter" data-f="sin" id="chipSin" hidden>Sin corrida</button>
         </div>
         <a class="btn-link" href="maracuya-registrar.html" style="text-decoration:none;margin-left:auto">+ Registrar lotes</a>
       </div>
@@ -77,7 +78,7 @@
     </div>
     <div id="verMasCaja" style="text-align:center;padding:4px 0 16px" hidden><button type="button" class="btn-link strong" id="verMas"></button></div>
   </div>
-  <p class="hint-line" style="margin-top:14px">Los lotes salen hoy de las hojas de producción. Un lote que figura en varias corridas se muestra una sola vez, con sus kg sumados. Para anotar lotes nuevos, use «Registrar lotes».</p>
+  <p class="hint-line" style="margin-top:14px">Los lotes salen de las corridas registradas y, si hay una hoja de recepción conectada, también de ella (aparecen como «Sin corrida» hasta que se usen). Un lote que figura en varias corridas se muestra una sola vez, con sus kg sumados. Para anotar lotes nuevos, use «Registrar lotes».</p>
   <div class="foot">
     <div class="foot-rule"></div>
     <div class="foot-line">Del campo a planta, cuadrado al kilo.</div>
@@ -134,13 +135,16 @@ const COLS = [
   { id: "ingreso", etq: "Fecha", valor: (x) => x.fecha_ingreso || "" },
   { id: "neto", etq: "Peso neto", der: true, valor: (x) => x.neto_kg },
   { id: "bx", etq: "Brix", der: true, valor: (x) => x.brix_recepcion },
-  { id: "ultima", etq: "Corrida", valor: (x) => x.ultima.fecha + String(x.numero).padStart(8, "0") },
+  { id: "ultima", etq: "Corrida", valor: (x) => (x.ultima ? x.ultima.fecha : "") + String(x.numero).padStart(8, "0") },
 ];
 const ASC_POR_DEFECTO = new Set(["proveedor", "procedencia", "ingreso"]);
 
 function pintarChips() {
   chips.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.f === f.filtro));
   const n = todos.filter((x) => x.corridas > 1).length;
+  const sin = todos.filter((x) => !x.ultima).length;
+  document.getElementById("chipSin").hidden = sin === 0;
+  document.getElementById("chipSin").innerHTML = `Sin corrida <small>(${sin})</small>`;
   document.getElementById("chipVarias").innerHTML = `En varias corridas${todos.length ? ` <small>(${n})</small>` : ""}`;
 }
 chips.addEventListener("click", (ev) => {
@@ -162,7 +166,7 @@ cabeza.addEventListener("click", (ev) => {
 });
 
 function visibles() {
-  const vis = todos.filter((x) => (f.filtro === "todos" || (f.filtro === "varias" ? x.corridas > 1 : x.tipos.includes(f.filtro))) &&
+  const vis = todos.filter((x) => (f.filtro === "todos" || (f.filtro === "varias" ? x.corridas > 1 : f.filtro === "sin" ? !x.ultima : x.tipos.includes(f.filtro))) &&
     (!f.q || String(x.numero).includes(f.q) || sinTildes(x.proveedor).includes(f.q) || sinTildes(x.procedencia).includes(f.q) || sinTildes(x.distrito).includes(f.q)));
   const c = COLS.find((k) => k.id === f.orden);
   vis.sort((a, b) => {
@@ -188,9 +192,9 @@ function pintar() {
       <td data-label="Proveedor">${escapeHtml(x.proveedor || "—")}</td>
       <td data-label="Procedencia">${escapeHtml([...new Set([x.procedencia, x.distrito].filter(Boolean))].join(" · ") || "—")}</td>
       <td data-label="Fecha" style="white-space:nowrap" title="${escapeHtml(fechaLarga(x.fecha_ingreso))}">${fechaCorta(x.fecha_ingreso)}</td>
-      <td data-label="Peso neto (kg)" class="right num"><span class="celda-doble">${fmtKg(x.neto_kg)}<span class="num-sub">con dscto. ${fmtKg(x.con_dscto_kg)}</span></span></td>
+      <td data-label="Peso neto (kg)" class="right num"><span class="celda-doble">${fmtKg(x.neto_kg)}${x.ultima ? `<span class="num-sub">con dscto. ${fmtKg(x.con_dscto_kg)}</span>` : ""}</span></td>
       <td data-label="Brix" class="right num">${brix(x.brix_recepcion)}</td>
-      <td data-label="Corrida" style="white-space:nowrap"><a class="tag" href="maracuya-trazabilidad.html?q=${encodeURIComponent(x.ultima.codigo)}" title="Ver la trazabilidad de esta corrida">${escapeHtml(x.ultima.nombre || x.ultima.hoja)}</a>${x.corridas > 1 ? ` <span class="pill warn" style="padding:1px 7px;font-size:11px" title="Este lote se usó en ${x.corridas} corridas">+${x.corridas - 1}</span>` : ""}</td>
+      <td data-label="Corrida" style="white-space:nowrap">${!x.ultima ? `<span class="tag" title="Todavía no se usó en ninguna corrida">Sin corrida</span>${x.estado ? ` <small class="num-sub">${escapeHtml(x.estado.charAt(0) + x.estado.slice(1).toLowerCase())}</small>` : ""}` : `<a class="tag" href="maracuya-trazabilidad.html?q=${encodeURIComponent(x.ultima.codigo)}" title="Ver la trazabilidad de esta corrida">${escapeHtml(x.ultima.nombre || x.ultima.hoja)}</a>`}${x.corridas > 1 ? ` <span class="pill warn" style="padding:1px 7px;font-size:11px" title="Este lote se usó en ${x.corridas} corridas">+${x.corridas - 1}</span>` : ""}</td>
     </tr>`).join("");
   verMasCaja.hidden = vis.length <= LIMITE;
   verMas.textContent = f.todos ? "Mostrar menos" : `Mostrar los ${fmtInt(vis.length)} lotes`;

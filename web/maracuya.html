@@ -245,10 +245,32 @@ window.addEventListener("resize", () => { clearTimeout(temporizador); temporizad
 
 const enlaceCorrida = (r) => `maracuya-trazabilidad.html?q=${encodeURIComponent(r.codigo)}`;
 
+function panelStock(d) {
+  const s = d.stock;
+  if (!s || !s.hay) return null;
+  const sinNada = (x, f) => (x === null || x === undefined ? "—" : f(x));
+  const resumen = el("div", { class: "dv-kpis" },
+    tarjeta({ etiqueta: "En planta", valor: fmtKg(s.kg), unidad: "kg", nota: s.sin_kg ? `${s.sin_kg} ${s.sin_kg === 1 ? "lote" : "lotes"} sin saldo indicado en la hoja` : "Según la hoja de recepción de hoy" }),
+    tarjeta({ etiqueta: "Lotes", valor: fmtInt(s.lotes), nota: s.por_estado.map((e) => `${e.nombre}: ${fmtInt(e.lotes)}`).join(" · ") || null }));
+  const cols = [
+    { id: "numero", etq: "Lote", asc: true, valor: (x) => x.numero, celda: (x) => "#" + x.numero },
+    { id: "prov", etq: "Proveedor", asc: true, valor: (x) => x.proveedor || "", celda: (x) => x.proveedor || "—" },
+    { id: "estado", etq: "Estado", asc: true, valor: (x) => x.estado || "", celda: (x) => x.estado || "—" },
+    { id: "ubic", etq: "Ubicación", asc: true, valor: (x) => x.ubicacion || "", celda: (x) => x.ubicacion || "—" },
+    { id: "kg", etq: "Saldo (kg)", der: true, asc: false, valor: (x) => x.saldo_kg, celda: (x) => sinNada(x.saldo_kg, fmtKg) },
+    { id: "dias", etq: "Días en planta", der: true, asc: false, valor: (x) => x.dias, celda: (x) => sinNada(x.dias, (v) => String(v)) },
+  ];
+  const datos = s.lotes_planta.map((x) => ({ ...x, id: x.numero, mp_kg: x.saldo_kg }));
+  const tabla = panel("Fruta en planta hoy", "Lotes en espera o con saldo, según la hoja de recepción · toque un encabezado para ordenar",
+    datos.length ? tablaOrdenable(cols, datos, { col: "dias", asc: false }, 12) : vacio("No hay fruta en planta."));
+  return [resumen, tabla];
+}
+
 function vistaLotes(d, pend) {
   const r = d.recibida, ra = d.recibida_anterior, comp = d.anterior ? fmtRango(d.anterior.desde, d.anterior.hasta) : null;
+  const stock = panelStock(d) || [];
   if (r.lotes === 0) {
-    return [panel("Sin fruta recibida en este período", null, vacio(`No llegó fruta entre ${fmtRango(d.periodo.desde, d.periodo.hasta)}. Pruebe con «Campaña» para ver todo lo registrado.`))];
+    return [panel("Sin fruta recibida en este período", null, vacio(`No llegó fruta entre ${fmtRango(d.periodo.desde, d.periodo.hasta)}. Pruebe con «Campaña» para ver todo lo registrado.`)), ...stock];
   }
   const promedio = r.lotes ? r.kg / r.lotes : null, promedioAnt = ra && ra.lotes ? ra.kg / ra.lotes : null;
   const kpis = el("div", { class: "dv-kpis" },
@@ -305,7 +327,7 @@ function vistaLotes(d, pend) {
   const lotes = panel("Lotes del período", d.total_lotes > d.lotes.length ? `Los ${d.lotes.length} más recientes de ${d.total_lotes} · toque un encabezado para ordenar` : "Los más recientes primero · toque un encabezado para ordenar",
     tablaOrdenable(colsLotes, datosLotes, { col: "fecha", asc: false }, 12));
 
-  return [kpis, el("div", { class: "dv-g" }, tiempo), el("div", { class: "dv-g g-11" }, provs, proc), lotes];
+  return [kpis, el("div", { class: "dv-g" }, tiempo), el("div", { class: "dv-g g-11" }, provs, proc), ...stock, lotes];
 }
 
 function vistaProduccion(d, pend) {

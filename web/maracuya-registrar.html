@@ -272,7 +272,11 @@ function pintarForm() {
       <div class="lookup-row"><span>Proveedor</span><span>${escapeHtml(ficha.proveedor || "—")}</span></div>
       <div class="lookup-row"><span>Procedencia</span><span>${escapeHtml(lugar)}</span></div>
       <div class="lookup-row"><span>Fecha de ingreso</span><span>${fechaCorta(ficha.fecha_ingreso)}</span></div>
-      <div class="lookup-row saldo"><span>Ya usado en</span><span class="num">${ficha.usos} ${ficha.usos === 1 ? "corrida" : "corridas"}</span></div>
+      ${ficha.origen === "hoja"
+        ? `<div class="lookup-row"><span>Estado en la hoja</span><span>${escapeHtml(ficha.estado || "—")}${ficha.ubicacion ? ` · ${escapeHtml(ficha.ubicacion)}` : ""}</span></div>
+           <div class="lookup-row saldo"><span>Saldo en planta</span><span class="num">${ficha.saldo_kg === null || ficha.saldo_kg === undefined ? "—" : `${fmtKg(ficha.saldo_kg)} kg`}</span></div>
+           <div class="hint-line" style="margin-top:8px">Datos tomados de la hoja de recepción. Revise el peso antes de guardar.</div>`
+        : `<div class="lookup-row saldo"><span>Ya usado en</span><span class="num">${ficha.usos} ${ficha.usos === 1 ? "corrida" : "corridas"}</span></div>`}
     </div>`;
   } else info.innerHTML = "";
   pintarCon();
@@ -296,7 +300,7 @@ loteInput.addEventListener("input", () => {
       const f = await apiGet(`/api/maracuya/lotes/${n}/ficha`);
       if (mio !== pedido) return;
       ficha = f;
-      if (f.existe) { poner("pBrixR", f.brix_recepcion); }
+      if (f.existe) { poner("pBrixR", f.brix_recepcion); if (f.origen === "hoja") { poner("pNeto", f.peso_neto_kg); poner("pMallas", f.mallas); } pintarCon(); }
       pintarForm();
     } catch (e) { if (mio === pedido) mensaje(e.message); }
   }, 350);

@@ -240,12 +240,23 @@ def armar(corridas, entregas, desde: date, hasta: date, tipo, limites: dict, par
 
 
 # ------------------------------------------------------------------------------------------------ fruta recibida (lotes)
-def armar_lotes(lotes, desde: date, hasta: date, limites: dict) -> dict:
+def armar_lotes(lotes, desde: date, hasta: date, limites: dict, recepcion=None, hoy: date = None, recepcion_stock=None) -> dict:
     """Pantalla «Lotes recibidos»: la fruta que llegó en [desde, hasta] y su calidad.
 
     `lotes`: uno por número de lote (lo que devuelve `lista_lotes`). En maracuyá no hay saldo ni ubicación por lote, así que
     aquí no hay «stock en planta»: se muestra lo recibido, con su Brix (ponderado por kg) y el descuento aplicado por la fruta.
-    La fecha de un lote es la de su ingreso; si la hoja no la trae, la de la última corrida en que se usó."""
+    La fecha de un lote es la de su ingreso; si la hoja no la trae, la de la última corrida en que se usó.
+
+    `recepcion` (opcional): los lotes de la hoja de recepción de Google (maracuya_recepcion). Los que todavía no figuran en ninguna
+    corrida se suman a lo recibido, y con ellos se arma el stock en planta (EN ESPERA y SALDO) de hoy."""
+    recepcion = recepcion or []
+    rec_stock = recepcion if recepcion_stock is None else recepcion_stock
+    estado_hoja = {r["lote_numero"]: r.get("estado") for r in recepcion}
+    usados = {l["numero"] for l in lotes}
+    lotes = list(lotes) + [{
+        "numero": r["lote_numero"], "fecha_ingreso": r.get("fecha_ingreso"), "proveedor": r.get("proveedor"), "procedencia": r.get("procedencia"),
+        "neto_kg": r.get("peso_neto_kg") or 0.0, "con_dscto_kg": 0.0, "brix_recepcion": r.get("brix_recepcion"), "corridas": 0, "ultima": None,
+    } for r in recepcion if r["lote_numero"] not in usados and r.get("fecha_ingreso")]
     filas = []
     for l in lotes:
         f = _dia(l.get("fecha_ingreso")) or _dia((l.get("ultima") or {}).get("fecha"))
@@ -261,12 +272,13 @@ def armar_lotes(lotes, desde: date, hasta: date, limites: dict) -> dict:
     def calidad(sel):
         neto = sum(x.get("neto_kg") or 0.0 for x in sel)
         con = sum(x.get("con_dscto_kg") or 0.0 for x in sel)
+        neto_desc = sum(x.get("neto_kg") or 0.0 for x in sel if (x.get("con_dscto_kg") or 0) > 0)       # el descuento solo se mide en lo ya procesado
         pares = [(x["neto_kg"], x["brix_recepcion"]) for x in sel if x.get("brix_recepcion") is not None and x.get("neto_kg")]
         w = sum(p for p, _ in pares)
         return {
             "kg": round(neto, 1), "con_dscto_kg": round(con, 1), "lotes": len(sel),
             "brix": round(sum(p * b for p, b in pares) / w, 2) if w > 0 else None,
-            "dscto_pct": round((1 - con / neto) * 100, 2) if neto > 0 and con > 0 else None,
+            "dscto_pct": round((1 - con / neto_desc) * 100, 2) if neto_desc > 0 and con > 0 else None,
         }
 
     actual = recibidos(desde, hasta)
@@ -299,8 +311,29 @@ def armar_lotes(lotes, desde: date, hasta: date, limites: dict) -> dict:
         "numero": x["numero"], "fecha": x["_f"].isoformat(), "proveedor": x.get("proveedor"), "procedencia": x.get("procedencia"),
         "neto_kg": round(x.get("neto_kg") or 0.0, 1), "con_dscto_kg": round(x.get("con_dscto_kg") or 0.0, 1),
         "brix": x.get("brix_recepcion"), "corridas": x.get("corridas") or 0,
-        "ultima": (x.get("ultima") or {}).get("nombre"),
+        "ultima": (x.get("ultima") or {}).get("nombre"), "estado": estado_hoja.get(x["numero"]),
     } for x in sorted(actual, key=lambda x: (x["_f"], x["numero"]), reverse=True)]
+
+    # ---- stock en planta de hoy (solo si hay hoja de recepción conectada)
+    stock = {"hay": False}
+    if rec_stock:
+        hoy = hoy or date.today()
+        en_planta = [r for r in rec_stock if (r.get("estado") or "") in ("EN ESPERA", "SALDO", "EN PROCESO")]
+        def kg(r):
+            return r.get("saldo_kg") if r.get("saldo_kg") is not None else None
+        por_estado = []
+        for e, etq in (("EN ESPERA", "En espera"), ("SALDO", "Con saldo"), ("EN PROCESO", "En proceso")):
+            sel = [r for r in en_planta if r["estado"] == e]
+            if sel:
+                por_estado.append({"nombre": etq, "kg": round(sum(kg(r) or 0.0 for r in sel), 1), "lotes": len(sel)})
+        lista = []
+        for r in sorted(en_planta, key=lambda r: (r.get("fecha_ingreso") or "9999", r["lote_numero"])):
+            f = _dia(r.get("fecha_ingreso"))
+            lista.append({"numero": r["lote_numero"], "proveedor": r.get("proveedor"), "procedencia": r.get("procedencia"), "estado": r["estado"],
+                          "ubicacion": r.get("ubicacion"), "saldo_kg": kg(r), "peso_neto_kg": r.get("peso_neto_kg"),
+                          "dias": (hoy - f).days if f else None, "brix": r.get("brix_recepcion")})
+        stock = {"hay": True, "kg": round(sum(kg(r) or 0.0 for r in en_planta), 1), "lotes": len(en_planta), "por_estado": por_estado,
+                 "lotes_planta": lista[:60], "sin_kg": sum(1 for r in en_planta if kg(r) is None)}
 
     return {
         "periodo": {"desde": desde.isoformat(), "hasta": hasta.isoformat(), "dias": (hasta - desde).days + 1, "gran": gran},
@@ -313,4 +346,5 @@ def armar_lotes(lotes, desde: date, hasta: date, limites: dict) -> dict:
         "procedencias": agrupar("procedencia", 8),
         "lotes": detalle[:200],
         "total_lotes": len(detalle),
+        "stock": stock,
     }

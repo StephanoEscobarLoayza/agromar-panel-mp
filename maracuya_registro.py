@@ -373,6 +373,13 @@ def ficha_lote(conn, numero: int) -> dict:
         WHERE l.lote_numero = :n ORDER BY c.fecha DESC, c.id DESC, l.orden DESC LIMIT 1
     """), {"n": numero}).first()
     if f is None:
-        return {"existe": False, "numero": numero}
+        import maracuya_recepcion
+        h = maracuya_recepcion.ficha(conn, numero)          # ¿está en la hoja de recepción de Google?
+        if h is None:
+            return {"existe": False, "numero": numero}
+        return {"existe": True, "numero": numero, "origen": "hoja", "usos": 0, "grp": None, "distrito": None, "precio": None,
+                "fecha_ingreso": h["fecha_ingreso"], "procedencia": h["procedencia"], "proveedor": h["proveedor"],
+                "peso_neto_kg": h["peso_neto_kg"], "brix_recepcion": h["brix_recepcion"], "mallas": h["mallas"],
+                "estado": h["estado"], "saldo_kg": h["saldo_kg"], "ubicacion": h["ubicacion"]}
     d = maracuya._corrida_dict(f)
     return {"existe": True, "numero": numero, **d}
