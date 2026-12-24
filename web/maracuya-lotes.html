@@ -55,9 +55,9 @@
         <input type="text" id="buscar" placeholder="Buscar por número, proveedor o procedencia…" autocomplete="off" spellcheck="false">
         <div class="chips" id="chipsFiltro">
           <button type="button" class="chip-filter active" data-f="todos">Todos</button>
-          <button type="button" class="chip-filter" data-f="JSA">JSA</button>
-          <button type="button" class="chip-filter" data-f="JCC">JCC</button>
-          <button type="button" class="chip-filter" data-f="JSC">JSC</button>
+          <button type="button" class="chip-filter" data-f="ESPERA" id="chipEspera" hidden>En espera</button>
+          <button type="button" class="chip-filter" data-f="SALDO" id="chipSaldo" hidden>Con saldo</button>
+          <button type="button" class="chip-filter" data-f="FINAL" id="chipFinal" hidden>Finalizó</button>
           <button type="button" class="chip-filter" data-f="varias" id="chipVarias">En varias corridas</button>
           <button type="button" class="chip-filter" data-f="sin" id="chipSin" hidden>Sin corrida</button>
         </div>
@@ -116,7 +116,7 @@ const resumen = document.getElementById("resumen");
 const verMasCaja = document.getElementById("verMasCaja");
 const verMas = document.getElementById("verMas");
 let todos = [];
-const f = { filtro: "todos", q: "", todos: false, orden: "ultima", asc: false };
+const f = { filtro: "todos", q: "", todos: false, orden: "numero", asc: true };
 const LIMITE = 60;
 // mismo criterio que el servidor para reconocer un proveedor escrito de dos formas (sin tildes, puntos ni comas; «S.A.C.» = «SAC»)
 function claveNombre(n) {
@@ -137,11 +137,23 @@ const COLS = [
   { id: "bx", etq: "Brix", der: true, valor: (x) => x.brix_recepcion },
   { id: "ultima", etq: "Corrida", valor: (x) => (x.ultima ? x.ultima.fecha : "") + String(x.numero).padStart(8, "0") },
 ];
-const ASC_POR_DEFECTO = new Set(["proveedor", "procedencia", "ingreso"]);
+const ASC_POR_DEFECTO = new Set(["numero", "proveedor", "procedencia", "ingreso"]);
+
+// el estado que dice la hoja de recepción, reducido a tres: ESPERA, SALDO o FINAL
+function estadoDe(x) {
+  const e = String(x.estado || "").toUpperCase();
+  return e === "EN ESPERA" ? "ESPERA" : e === "SALDO" ? "SALDO" : e.startsWith("FINALIZ") ? "FINAL" : "";
+}
 
 function pintarChips() {
   chips.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.f === f.filtro));
   const n = todos.filter((x) => x.corridas > 1).length;
+  for (const [id, clave, etq] of [["chipEspera", "ESPERA", "En espera"], ["chipSaldo", "SALDO", "Con saldo"], ["chipFinal", "FINAL", "Finalizó"]]) {
+    const n = todos.filter((x) => estadoDe(x) === clave).length;
+    const b = document.getElementById(id);
+    b.hidden = n === 0 && f.filtro !== clave;
+    b.innerHTML = `${etq} <small>(${n})</small>`;
+  }
   const sin = todos.filter((x) => !x.ultima).length;
   document.getElementById("chipSin").hidden = sin === 0;
   document.getElementById("chipSin").innerHTML = `Sin corrida <small>(${sin})</small>`;
@@ -166,7 +178,7 @@ cabeza.addEventListener("click", (ev) => {
 });
 
 function visibles() {
-  const vis = todos.filter((x) => (f.filtro === "todos" || (f.filtro === "varias" ? x.corridas > 1 : f.filtro === "sin" ? !x.ultima : x.tipos.includes(f.filtro))) &&
+  const vis = todos.filter((x) => (f.filtro === "todos" || (f.filtro === "varias" ? x.corridas > 1 : f.filtro === "sin" ? !x.ultima : estadoDe(x) === f.filtro)) &&
     (!f.q || String(x.numero).includes(f.q) || sinTildes(x.proveedor).includes(f.q) || sinTildes(x.procedencia).includes(f.q) || sinTildes(x.distrito).includes(f.q)));
   const c = COLS.find((k) => k.id === f.orden);
   vis.sort((a, b) => {

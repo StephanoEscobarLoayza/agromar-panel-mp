@@ -4,6 +4,7 @@ Mismo aspecto y mismas piezas que los de naranja (reporte_base.py y reporte_graf
 lotes de fruta, producto terminado (pulpa en tambores), semilla y cáscara, más las paradas y la medición de tanques de la corrida.
 Son funciones puras: reciben los datos ya leídos y devuelven los bytes del archivo.
 """
+import re
 from datetime import datetime
 from io import BytesIO
 
@@ -44,6 +45,15 @@ def _grafico_paradas_por_area(paradas):
 
 def _f(v):
     return float(v) if v is not None else None
+
+
+def brix_promedio_tanques(mediciones):
+    """(Brix promedio de los tanques, False) o (None, False) si no hay mediciones: la suma de los Brix finales entre el número de tanques.
+    El segundo valor se conserva por compatibilidad (antes indicaba si se ponderaba por litros; ya no se pondera)."""
+    brix = [_f(m.get("brix_final")) for m in (mediciones or []) if _f(m.get("brix_final"))]
+    if not brix:
+        return None, False
+    return sum(brix) / len(brix), False
 
 
 def _pct(r):
@@ -91,24 +101,34 @@ def _tabla_lotes(lotes):
     filas = []
     for l in lotes:
         kg = _f(l.get("peso_con_dscto_kg"))
-        nota = f"-{fmt_kg(l['kg_dscto'])} kg dscto." if l.get("kg_dscto") else None
+        nota = f"-{fmt_kg(l['kg_dscto'])} dscto." if l.get("kg_dscto") else None
         filas.append([
             f"#{l['lote_numero']}",
             l.get("proveedor") or "—",
             l.get("procedencia") or "—",
             fmt_fecha(l.get("fecha_ingreso")) if l.get("fecha_ingreso") else "—",
-            BarraCelda(36 * mm - 12, kg, maximo, FOREST_2, fmt_kg(kg), nota=nota) if kg is not None else "—",
+            BarraCelda(43 * mm - 12, kg, maximo, FOREST_2, fmt_kg(kg), nota=nota) if kg is not None else "—",
             fmt_num(_f(l.get("brix_recepcion")), 2),
             fmt_num(_f(l.get("brix_linea")), 2),
         ])
     return tabla(["Lote", "Proveedor", "Procedencia", "Ingreso", "Kg usados", "Brix rec.", "Brix línea"], filas,
-                 [14 * mm, 42 * mm, 26 * mm, 22 * mm, 36 * mm, 16 * mm, 16 * mm], align_derecha_desde=5)
+                 [17 * mm, 34 * mm, 25 * mm, 21 * mm, 42 * mm, 16 * mm, 17 * mm], align_derecha_desde=5)
 
 
-def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, paradas=None, mediciones=None) -> bytes:
+def _detalle_producto(p):
+    """«9 tambores × 250 kg · 2,300 L» a partir de un producto registrado en la corrida."""
+    tambores, peso, litros = _f(p.get("tambores")), _f(p.get("peso_tambor_kg")), _f(p.get("volumen_litros"))
+    return " · ".join(x for x in (
+        f"{fmt_tambores(tambores)} {'tambor' if tambores == 1 else 'tambores'}" + (f" × {fmt_kg(peso)} kg" if peso else "") if tambores else None,
+        f"{fmt_kg(litros)} L" if litros else None,
+        p.get("observaciones") or None,
+    ) if x) or "—"
+
+
+def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, paradas=None, mediciones=None, productos=None) -> bytes:
     """corrida y lotes: como los devuelve maracuya_registro.detalle_corrida. alertas: textos de diferencias que conviene revisar.
     paradas: las de maracuya_paradas.listar (con duracion_minutos); mediciones: las de maracuya_tanques.listar."""
-    paradas, mediciones = paradas or [], mediciones or []
+    paradas, mediciones, productos = paradas or [], mediciones or [], productos or []
     buf = BytesIO()
     nombre = corrida.get("nombre") or corrida.get("hoja") or "Corrida"
     doc = nuevo_doc(buf, f"Cuadre - {nombre}")
@@ -135,7 +155,10 @@ def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, parada
         kpis.append(("Tambores", f"{fmt_tambores(tambores)}" + (f" × {fmt_kg(peso_t)} kg" if peso_t else ""), TEXT))
     if _f(corrida.get("volumen_litros")):
         kpis.append(("Volumen", f"{fmt_kg(corrida['volumen_litros'])} L", TEXT))
-    if _f(corrida.get("brix_tk")):
+    brix_tk, brix_ponderado = brix_promedio_tanques(mediciones)
+    if brix_tk is not None:
+        kpis.append(("Brix promedio de tanques", fmt_num(brix_tk, 2), TEXT))
+    elif _f(corrida.get("brix_tk")):
         kpis.append(("Brix del tanque", fmt_num(_f(corrida["brix_tk"]), 1), TEXT))
     if horas:
         kpis.append(("Horas de pulpeado", fmt_num(horas, 1), TEXT))
@@ -166,13 +189,15 @@ def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, parada
         story.append(Paragraph(f"Suma de los lotes: {fmt_kg(suma)} kg (peso neto menos el descuento). La barra de «Kg usados» compara los lotes entre sí.", style_footnote))
 
     salidas = []
-    if pt:
+    if productos:                                   # los que se registran en la corrida (producto terminado, saldos, enjuagues…)
+        for p in productos:
+            salidas.append([p.get("producto") or "—", _detalle_producto(p), fmt_kg(_f(p.get("pt_kg"))) if _f(p.get("pt_kg")) else "—"])
+    elif pt:
         detalle = " · ".join(x for x in (
             f"{fmt_tambores(tambores)} tambores" + (f" × {fmt_kg(peso_t)} kg" if peso_t else "") if tambores else None,
             f"{fmt_kg(corrida['volumen_litros'])} L" if _f(corrida.get("volumen_litros")) else None,
-            f"Brix {fmt_num(_f(corrida['brix_tk']), 1)}" if _f(corrida.get("brix_tk")) else None,
         ) if x)
-        salidas.append(["Pulpa de maracuyá (producto terminado)", detalle or "—", fmt_kg(pt)])
+        salidas.append(["Producto terminado", detalle or "—", fmt_kg(pt)])
     if _f(corrida.get("semilla_kg")):
         salidas.append(["Semilla", "Subproducto", fmt_kg(corrida["semilla_kg"])])
     if _f(corrida.get("cascara_kg")):
@@ -195,6 +220,10 @@ def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, parada
         story.append(_tabla_mediciones(mediciones))
         story.append(Spacer(1, 2 * mm))
         story.append(Paragraph("Brix, acidez y pH medidos en cada tanque. El ratio es el Brix final dividido entre la acidez.", style_footnote))
+        if brix_tk is not None:
+            story.append(Spacer(1, 1 * mm))
+            story.append(Paragraph(f"<b>Brix promedio de los tanques: {fmt_num(brix_tk, 2)} °Bx</b> — "
+                                   + "suma del Brix final de cada tanque dividida entre el número de tanques.", style_footnote))
 
     if paradas:
         story.append(Spacer(1, 8 * mm))
@@ -366,72 +395,15 @@ def _cabecera(ws, fila, titulos):
     ws.row_dimensions[fila].height = 30
 
 
-def generar_trazabilidad_xlsx(corrida: dict, lotes: list, tambores: list, mediciones=None, paradas=None) -> bytes:
+def generar_trazabilidad_xlsx(corrida: dict, lotes: list, tambores: list, mediciones=None, paradas=None, productos=None) -> bytes:
     """Excel de una corrida: de dónde vino la fruta (lote por lote) y qué salió (resumen y tambores), más la medición de
     tanques y las paradas si la corrida las tiene."""
     nombre = corrida.get("nombre") or corrida.get("hoja") or "Corrida"
     wb = Workbook()
     ws = wb.active
-    ws.title = "Trazabilidad"
-    ws["A1"] = f"Trazabilidad · {nombre}"
-    ws["A1"].font = Font(bold=True, size=15, color="123524")
-    ws["A2"] = (f"Campaña maracuyá · {fmt_fecha(corrida.get('fecha'))} · {corrida.get('tipo_proceso')}"
-                f"{' ' + corrida['variante'] if corrida.get('variante') else ''} · lote de producto terminado {corrida.get('codigo_lote_pt')}")
-    ws["A2"].font = Font(color="5B6459")
-
-    mp = _f(corrida.get("mp_kg"))
-    pt = _f(corrida.get("pt_kg"))
-    resumen = [
-        ("Materia prima procesada (kg)", mp, _KG), ("Producto terminado (kg)", pt, _KG),
-        ("Rendimiento", _f(corrida.get("rendimiento")), "0.00%"), ("Tambores", corrida.get("tambores"), "0"),
-        ("Peso neto del tambor (kg)", _f(corrida.get("peso_tambor_kg")), _KG), ("Volumen (litros)", _f(corrida.get("volumen_litros")), _KG),
-        ("Brix del tanque", _f(corrida.get("brix_tk")), "0.0"), ("Densidad (kg/L)", _f(corrida.get("densidad")), "0.000"),
-        ("Horas de pulpeado", _f(corrida.get("horas_pulpeado")), "0.0"), ("Semilla (kg)", _f(corrida.get("semilla_kg")), _KG),
-        ("Cáscara (kg)", _f(corrida.get("cascara_kg")), _KG),
-    ]
-    fila = 4
-    ws.cell(row=fila, column=1, value="Resumen de la corrida").font = Font(bold=True, size=12)
-    for etq, valor, fmt in resumen:
-        if valor is None:
-            continue
-        fila += 1
-        ws.cell(row=fila, column=1, value=etq).fill = _CLARO
-        c = ws.cell(row=fila, column=2, value=valor)
-        c.number_format = fmt
-        c.alignment = Alignment(horizontal="right")
-
-    fila += 2
-    ws.cell(row=fila, column=1, value=f"Lotes de fruta que entraron en la corrida ({len(lotes)})").font = Font(bold=True, size=12)
-    fila += 1
-    _cabecera(ws, fila, ["N.º", "Lote", "Proveedor", "Procedencia", "Distrito", "Fecha de ingreso", "Peso neto (kg)", "Mallas",
-                         "Descuento (kg)", "Peso con descuento (kg)", "Brix recepción", "Brix línea"])
-    primera = fila + 1
-    for i, l in enumerate(lotes, 1):
-        fila += 1
-        valores = [i, l["lote_numero"], l.get("proveedor"), l.get("procedencia"), l.get("distrito"),
-                   l.get("fecha_ingreso"), _f(l.get("peso_neto_kg")), l.get("mallas"), _f(l.get("kg_dscto")),
-                   _f(l.get("peso_con_dscto_kg")), _f(l.get("brix_recepcion")), _f(l.get("brix_linea"))]
-        for j, v in enumerate(valores, 1):
-            c = ws.cell(row=fila, column=j, value=v)
-            c.border = _LINEA
-            if j in (7, 9, 10):
-                c.number_format = _KG
-            elif j in (11, 12):
-                c.number_format = "0.00"
-            if i % 2 == 0:
-                c.fill = _GRIS
-    if lotes:
-        fila += 1
-        ws.cell(row=fila, column=3, value="Total").font = Font(bold=True)
-        for col in (7, 9, 10):
-            letra = get_column_letter(col)
-            c = ws.cell(row=fila, column=col, value=f"=SUM({letra}{primera}:{letra}{fila - 1})")
-            c.number_format, c.font = _KG, Font(bold=True)
-            c.border = Border(top=Side(style="thin", color="123524"))
-
-    for col, ancho in zip("ABCDEFGHIJKL", (34, 9, 40, 22, 20, 16, 15, 9, 15, 20, 13, 11)):
-        ws.column_dimensions[col].width = ancho
-    ws.freeze_panes = "A4"
+    ws.title = (re.sub(r"[\\/*?:\[\]]", " ", str(corrida.get("hoja") or nombre)).strip() or "Corrida")[:31]      # la hoja se llama como en el Excel de planta: «14-diciembre-jcc my»
+    import maracuya_ficha_xlsx as ficha
+    ficha.escribir_ficha(ws, corrida, lotes, mediciones, brix_promedio_tanques(mediciones)[0])
 
     wt = wb.create_sheet("Tambores")
     wt["A1"] = f"Tambores de {nombre}"
@@ -447,6 +419,22 @@ def generar_trazabilidad_xlsx(corrida: dict, lotes: list, tambores: list, medici
         wt.column_dimensions[col].width = ancho
     wt.freeze_panes = "A4"
 
+    if productos:
+        wq = wb.create_sheet("Productos")
+        wq["A1"] = f"Productos de salida de {nombre}"
+        wq["A1"].font = Font(bold=True, size=13, color="123524")
+        _cabecera(wq, 3, ["Producto", "Tambores", "Peso del tambor (kg)", "Kg", "Litros", "Cuenta como PT", "Observaciones"])
+        for i, p in enumerate(productos, 4):
+            for j, (v, fmt) in enumerate([(p.get("producto"), None), (_f(p.get("tambores")), "0.##"), (_f(p.get("peso_tambor_kg")), _KG), (_f(p.get("pt_kg")), _KG),
+                                          (_f(p.get("volumen_litros")), _KG), ("Sí" if p.get("cuenta_como_pt") else "No", None), (p.get("observaciones"), None)], 1):
+                c = wq.cell(row=i, column=j, value=v)
+                c.border = _LINEA
+                if fmt:
+                    c.number_format = fmt
+        for col, ancho in zip("ABCDEFG", (52, 11, 20, 12, 11, 16, 30)):
+            wq.column_dimensions[col].width = ancho
+        wq.freeze_panes = "A4"
+
     if mediciones:
         wm = wb.create_sheet("Tanques")
         wm["A1"] = f"Medición de tanques de {nombre}"
@@ -460,6 +448,13 @@ def generar_trazabilidad_xlsx(corrida: dict, lotes: list, tambores: list, medici
                 c.border = _LINEA
                 if fmt:
                     c.number_format = fmt
+        prom, pond = brix_promedio_tanques(mediciones)
+        if prom is not None:
+            fila_prom = 4 + len(mediciones)
+            wm.cell(row=fila_prom, column=1, value="Promedio").font = Font(bold=True)
+            c = wm.cell(row=fila_prom, column=5, value=prom)
+            c.number_format, c.font, c.border = "0.00", Font(bold=True), _LINEA
+            wm.cell(row=fila_prom + 1, column=1, value="Brix final promedio de los tanques: suma de los Brix finales entre el número de tanques.").font = Font(color="5B6459")
         for col, ancho in zip("ABCDEFGH", (12, 12, 34, 13, 13, 11, 8, 10)):
             wm.column_dimensions[col].width = ancho
         wm.freeze_panes = "A4"

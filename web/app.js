@@ -103,9 +103,9 @@ async function _fetch(path, opciones = {}, reintentos = 0) {
     } catch (e) {
       clearTimeout(temporizador); clearTimeout(lento);
       if (intento < reintentos) { await _espera(900 * (intento + 1)); continue; }
-      const lento = !!(e && e.name === "AbortError");
-      if (!lento) _servidorRespondio(false);
-      throw new ErrorApi(lento ? MSG_LENTO : MSG_SIN_CONEXION, { sinConexion: !lento });
+      const tardo = !!(e && e.name === "AbortError");
+      if (!tardo) _servidorRespondio(false);
+      throw new ErrorApi(tardo ? MSG_LENTO : MSG_SIN_CONEXION, { sinConexion: !tardo });
     }
   }
 }

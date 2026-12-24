@@ -100,7 +100,6 @@
             <input type="date" id="ncFecha">
           </div>
         </div>
-        <label class="hint-line" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ncOrg" style="width:auto"> Corrida orgánica / no pasteurizada (NP org)</label>
         <div class="hint-line" id="ncNombre"></div>
         <div class="hint-line">Los lotes de fruta se anotan después en «Registrar lotes».</div>
         <div id="ncMsg"></div>
@@ -159,8 +158,59 @@ function fmtMinutos(min) {
   const t = Math.round(min || 0), h = Math.floor(t / 60), r = t % 60;
   return h === 0 ? `${r} min` : r === 0 ? `${h} h` : `${h} h ${r} min`;
 }
+// «2026-12-14T20:17:00» → «8:17 p. m.»
+const horaDe = (iso) => new Date(String(iso).slice(0, 16)).toLocaleTimeString("es-PE", { hour: "numeric", minute: "2-digit", hour12: true });
+// «2026-12-10T09:14:00» → «10-dic. 09:14 a. m.»
+const diaHora = (iso) => { const d = String(iso).slice(0, 10).split("-").map(Number); return `${String(d[2]).padStart(2, "0")}-${MESES_CORTOS[d[1] - 1]}. ${new Date(String(iso).slice(0, 16)).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: true })}`; };
+// la hora de este equipo, para anotar cuándo se finalizó la corrida
+const ahoraLocal = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+// Confirmación de «Finalizar corrida» con la hora de fin, que viene puesta con la actual y se puede cambiar. Devuelve la hora o null.
+function pedirHoraFin(mensaje) {
+  return new Promise((resolve) => {
+    const capa = document.createElement("div");
+    capa.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px";
+    capa.innerHTML = `<div class="panel" style="max-width:420px;width:100%;margin:0"><div class="form-body">
+      <p style="margin:0 0 14px;color:var(--text);font-size:14.5px;line-height:1.45">${escapeHtml(mensaje)}</p>
+      <div class="field"><label for="horaFinCorrida">Hora de fin</label><input type="datetime-local" id="horaFinCorrida" value="${ahoraLocal()}"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+        <button type="button" class="btn-link" data-r="no" style="padding:9px 16px">Cancelar</button>
+        <button type="button" class="btn" data-r="si" style="width:auto;padding:9px 20px">Finalizar</button>
+      </div></div></div>`;
+    document.body.appendChild(capa);
+    const hora = capa.querySelector("input");
+    capa.addEventListener("click", (ev) => {
+      const b = ev.target.closest("button[data-r]");
+      if (ev.target !== capa && !b) return;
+      if (b && b.dataset.r === "si" && !hora.value) { hora.focus(); return; }
+      capa.remove();
+      resolve(b && b.dataset.r === "si" ? hora.value : null);
+    });
+  });
+}
 const hayDato = (v) => v !== null && v !== undefined && v !== "";
 const num1 = (v) => Number(v).toLocaleString("es-PE", { maximumFractionDigits: 1 });
+
+// Peso del tambor que se usa en cada tipo de proceso: el más repetido en las corridas ya registradas (en las hojas: JCC 250, JSC 200, JSA 220).
+const PESO_TAMBOR_USUAL = { JCC: 250, JSC: 200, JSA: 220 };
+function pesoTamborSugerido(c) {
+  const cuenta = new Map();
+  for (const x of todas) if (x.tipo_proceso === c.tipo_proceso && Number(x.peso_tambor_kg) > 0) cuenta.set(Number(x.peso_tambor_kg), (cuenta.get(Number(x.peso_tambor_kg)) || 0) + 1);
+  const masUsado = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0];
+  return masUsado ? masUsado[0] : (PESO_TAMBOR_USUAL[c.tipo_proceso] || null);
+}
+// Al escribir tambores (o cambiar el peso del tambor), el producto terminado se calcula solo mientras nadie lo haya escrito a mano.
+cont.addEventListener("input", (ev) => {
+  const i = ev.target;
+  if (!i.matches || !i.matches("input[data-campo]")) return;
+  const panel = i.closest("[id^='res-panel-']");
+  if (!panel) return;
+  const campo = (k) => panel.querySelector(`input[data-campo="${k}"]`);
+  if (i.dataset.campo === "pt_kg") { delete i.dataset.auto; return; }
+  if (i.dataset.campo !== "tambores" && i.dataset.campo !== "peso_tambor_kg") return;
+  if (i.dataset.campo === "peso_tambor_kg") delete i.dataset.auto;
+  const t = Number(campo("tambores").value), p = Number(campo("peso_tambor_kg").value), pt = campo("pt_kg");
+  if (t > 0 && p > 0 && (pt.value === "" || pt.dataset.auto === "1")) { pt.value = String(Math.round(t * p * 100) / 100); pt.dataset.auto = "1"; }
+});
 
 // campos del resultado de la corrida: [campo, etiqueta, paso]
 const CAMPOS = [
@@ -182,19 +232,108 @@ function semaforo(c) {
   const faltan = [];
   if (!c.n_lotes) faltan.push("sin lotes de fruta");
   if (!(Number(c.pt_kg) > 0)) faltan.push("sin producto terminado");
-  if (!(Number(c.horas_pulpeado) > 0)) faltan.push("sin horas de pulpeado");
   if (!c.n_tanques) faltan.push("sin mediciones de tanque");
   const ok = faltan.length === 0;
   const paradas = c.n_paradas > 0 ? `${plural(c.n_paradas, "parada", "paradas")} (${fmtMinutos(Number(c.min_parado))})` : "sin paradas registradas";
   const avisos = c.avisos.length ? ` title="${escapeHtml(c.avisos.join(" "))}"` : "";
-  return `<div class="completitud ${ok ? "ok" : "falta"}" title="Lotes de fruta, producto terminado, horas de pulpeado y mediciones de tanque"><span class="punto"></span>`
+  return `<div class="completitud ${ok ? "ok" : "falta"}" title="Lotes de fruta, producto terminado y mediciones de tanque"><span class="punto"></span>`
     + `<span>${ok ? "Datos completos" : "Falta: " + faltan.join(" · ")}</span><span class="completitud-nota">· ${paradas}</span>${c.avisos.length ? `<span class="completitud-nota"${avisos}>· ${plural(c.avisos.length, "aviso de la hoja", "avisos de la hoja")}</span>` : ""}</div>`;
 }
 
 // Productos de salida de una corrida: lo que salió de la maracuyá (pulpa en tambores) y sus subproductos.
+// ---------- productos de la corrida (como en naranja): el principal (Jugo Concentrado Congelado Maracuyá Convencional) y «Otro» para escribir el nombre ----------
+// Cada producto lleva tambores, peso del tambor, kilos, litros y observaciones. Los que «cuentan como PT» se suman en la corrida
+// (producto terminado, tambores, peso del tambor y rendimiento); un enjuague, un saldo o el aroma se anotan sin marcar esa casilla.
+// Lo que se produjo en la campaña anterior: cada tipo de corrida con su producto y el peso de su tambor. En cada corrida va primero el que le toca.
+const PRODUCTOS_SALIDA = [
+  { nombre: "Jugo Concentrado Congelado Maracuyá Convencional", peso: 250, pt: true, tipo: "JCC" },
+  { nombre: "Jugo Simple Aséptico Maracuyá Convencional", peso: 220, pt: true, tipo: "JSA" },
+  { nombre: "Jugo Simple Congelado Maracuyá Convencional", peso: 200, pt: true, tipo: "JSC", orgNp: false },
+  { nombre: "Jugo Simple Congelado Maracuyá Orgánico No Pasteurizado", peso: 200, pt: true, tipo: "JSC", orgNp: true },
+];
+const productoInicial = (c) => PRODUCTOS_SALIDA.find((p) => p.tipo === c.tipo_proceso && (p.orgNp === undefined || p.orgNp === !!c.variante)) || PRODUCTOS_SALIDA[0];
+const TEXTO_CUENTA_PT = "Cuenta como producto terminado (PT). Desmárquelo en un enjuague, un saldo de tambor sin completar, el aroma u otros similares.";
+const opcionesProducto = (c) => {
+  const ini = productoInicial(c);
+  return [ini, ...PRODUCTOS_SALIDA.filter((p) => p !== ini)].map((p, i) => `<option value="${escapeHtml(p.nombre)}"${i === 0 ? " selected" : ""}>${escapeHtml(p.nombre)}</option>`).join("")
+    + '<hr><option value="__otro__">Otro (escribir el nombre)…</option>';
+};
+
+function formProductoHtml(c) {
+  const peso = productoInicial(c).peso;
+  return `<button class="btn-link" id="prod-form-toggle-${c.id}" data-accion="toggle-form-producto" data-id="${c.id}" style="margin-top:10px">+ Agregar producto</button>
+    <div class="prod-form" id="prod-form-${c.id}" data-peso-inicial="${peso}" style="display:none;margin-top:10px">
+      <select id="prod-cat-${c.id}" aria-label="Producto">${opcionesProducto(c)}</select>
+      <input type="text" id="prod-nombre-${c.id}" maxlength="80" placeholder="Escriba el nombre del producto" style="display:none;margin-top:8px">
+      <div class="two-col" style="margin-top:8px">
+        <input type="number" id="prod-tambores-${c.id}" min="0" step="0.5" inputmode="decimal" placeholder="Tambores">
+        <input type="number" id="prod-peso-${c.id}" min="0" step="0.01" inputmode="decimal" placeholder="Peso neto del tambor (kg)" value="${peso}">
+      </div>
+      <div class="hint-line" id="prod-pt-${c.id}" style="margin-top:4px">PT kg: —</div>
+      <div class="two-col" style="margin-top:8px">
+        <input type="number" id="prod-litros-${c.id}" min="0" step="0.01" inputmode="decimal" placeholder="Volumen (litros)">
+        <input type="text" id="prod-obs-${c.id}" maxlength="200" placeholder="Observaciones (opcional)">
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);cursor:pointer;margin:8px 0 4px">
+        <input type="checkbox" id="prod-cuentapt-${c.id}" style="width:auto" checked>
+        <span>${TEXTO_CUENTA_PT}</span>
+      </label>
+      <div id="prod-msg-${c.id}"></div>
+      <button class="btn-link strong" id="prod-guardar-${c.id}" data-accion="guardar-producto" data-id="${c.id}" style="margin-top:8px">+ Agregar</button>
+    </div>`;
+}
+
+function reiniciarFormProducto(id) {
+  const form = $(`prod-form-${id}`);
+  delete form.dataset.editando;
+  const corrida = todas.find((x) => x.id === Number(id));
+  form.dataset.pesoInicial = productoInicial(corrida).peso;
+  $(`prod-cat-${id}`).innerHTML = opcionesProducto(corrida);
+  const nombre = $(`prod-nombre-${id}`); nombre.style.display = "none"; nombre.value = "";
+  $(`prod-tambores-${id}`).value = ""; $(`prod-peso-${id}`).value = form.dataset.pesoInicial || "";
+  $(`prod-litros-${id}`).value = ""; $(`prod-obs-${id}`).value = ""; $(`prod-cuentapt-${id}`).checked = true;
+  $(`prod-guardar-${id}`).textContent = "+ Agregar"; $(`prod-msg-${id}`).innerHTML = "";
+  actualizarPtProducto(id);
+}
+function actualizarPtProducto(id) {
+  const t = Number($(`prod-tambores-${id}`).value), p = Number($(`prod-peso-${id}`).value);
+  $(`prod-pt-${id}`).textContent = t > 0 && p > 0 ? `PT kg: ${fmtKg(t * p)}` : "PT kg: —";
+}
+// al elegir el producto: el de la lista trae su peso; «Otro» deja escribir el nombre
+cont.addEventListener("change", (ev) => {
+  const sel = ev.target;
+  if (!sel.id || !sel.id.startsWith("prod-cat-")) return;
+  const id = sel.id.slice("prod-cat-".length), nombre = $(`prod-nombre-${id}`);
+  if (sel.value === "__otro__") { nombre.style.display = ""; nombre.value = ""; $(`prod-peso-${id}`).value = ""; $(`prod-cuentapt-${id}`).checked = false; nombre.focus(); }
+  else {
+    nombre.style.display = "none"; nombre.value = sel.value;
+    const p = PRODUCTOS_SALIDA.find((x) => x.nombre === sel.value);
+    if (p) { $(`prod-peso-${id}`).value = p.peso; $(`prod-cuentapt-${id}`).checked = p.pt; }
+  }
+  actualizarPtProducto(id);
+});
+cont.addEventListener("input", (ev) => {
+  const m = ev.target.id && ev.target.id.match(/^prod-(tambores|peso)-(\d+)$/);
+  if (m) actualizarPtProducto(m[2]);
+});
+
+function productoFilaHtml(p, corridaId) {
+  const litros = p.volumen_litros ? ` · ${fmtKg(p.volumen_litros)} L` : "";
+  const sinPt = p.cuenta_como_pt ? "" : ' <span class="tag">no cuenta como PT</span>';
+  const tambores = p.tambores !== null && p.tambores !== undefined ? `${num1(p.tambores)} ${p.tambores === 1 ? "tambor" : "tambores"}${p.peso_tambor_kg ? ` × ${fmtKg(p.peso_tambor_kg)} kg` : ""}` : "";
+  const det = [tambores, litros.replace(" · ", ""), p.observaciones].filter(Boolean).join(" · ");
+  return `<div class="prod-fila">
+    <div><b>${escapeHtml(p.producto)}</b>${sinPt}<span class="prod-detalle">${escapeHtml(det || "—")}</span></div>
+    <div class="prod-pt num">${p.pt_kg ? fmtKg(p.pt_kg) + " kg" : "—"}
+      <button class="btn-link" data-accion="editar-producto-lista" data-pid="${p.id}" data-id="${corridaId}" title="Editar" aria-label="Editar">✎</button>
+      <button class="btn-link" data-accion="eliminar-producto" data-pid="${p.id}" data-id="${corridaId}" title="Eliminar" aria-label="Eliminar">✕</button>
+    </div>
+  </div>`;
+}
+
 function productosDe(c) {
   const filas = [];
-  if (Number(c.pt_kg) > 0) {
+  if (Number(c.pt_kg) > 0 && !(c.productos || []).length) {          // sin productos anotados: se muestra lo escrito en «Resultado»
     const det = [
       c.tambores ? `${fmtInt(c.tambores)} tambores${Number(c.peso_tambor_kg) > 0 ? ` × ${fmtKg(c.peso_tambor_kg)} kg` : ""}` : null,
       Number(c.volumen_litros) > 0 ? `${fmtKg(c.volumen_litros)} L` : null,
@@ -232,13 +371,19 @@ function tarjeta(c) {
   ];
   if (!c.n_lotes) acciones.push(`<button class="btn-link btn-link-bad" data-accion="eliminar" data-id="${c.id}">Eliminar</button>`);
 
-  const campos = CAMPOS.map(([k, etq, paso]) => `<div class="field"><label>${etq}</label><input type="number" min="0" step="${paso}" inputmode="decimal" data-campo="${k}" value="${hayDato(c[k]) ? escapeHtml(String(c[k])) : ""}"></div>`);
+  const sugerido = pesoTamborSugerido(c);
+  const campos = CAMPOS.map(([k, etq, paso]) => {
+    let valor = hayDato(c[k]) ? String(c[k]) : "", auto = false, nota = "";
+    if (k === "peso_tambor_kg" && valor === "" && sugerido) { valor = String(sugerido); auto = true; nota = ` <small class="hint-line" style="font-weight:400">· sugerido para ${escapeHtml(c.tipo_proceso || "este proceso")}</small>`; }
+    if (k === "pt_kg" && valor === "" && Number(c.tambores) > 0 && sugerido) { valor = String(Number(c.tambores) * sugerido); auto = true; nota = ` <small class="hint-line" style="font-weight:400">· tambores × peso del tambor</small>`; }
+    return `<div class="field"><label>${etq}${nota}</label><input type="number" min="0" step="${paso}" inputmode="decimal" data-campo="${k}"${auto ? ' data-auto="1"' : ""} value="${escapeHtml(valor)}"></div>`;
+  });
   const filas = [];
   for (let i = 0; i < campos.length; i += 2) filas.push(`<div class="two-col"${i ? ' style="margin-top:10px"' : ""}>${campos[i]}${campos[i + 1] || ""}</div>`);
 
   const prods = productosDe(c);
-  const listaProductos = prods.length
-    ? prods.map((p) => `
+  const listaProductos = (c.productos || []).length || prods.length
+    ? (c.productos || []).map((p) => productoFilaHtml(p, c.id)).join("") + prods.map((p) => `
         <div class="prod-fila">
           <div><b>${escapeHtml(p.nombre)}</b><span class="prod-detalle">${escapeHtml(p.detalle || "—")}</span></div>
           <div class="prod-pt num">${fmtKg(p.kg)} kg
@@ -252,7 +397,7 @@ function tarjeta(c) {
       <div class="corrida-top">
         <div>
           <div class="corrida-name" title="Hoja de origen: ${escapeHtml(c.hoja)}">${abierta ? '<span class="live-dot" title="En curso"></span>' : ""}${escapeHtml(c.nombre)}${c.variante ? ` <span class="tag">${escapeHtml(c.variante)}</span>` : ""}</div>
-          <div class="corrida-range">${abierta ? "En curso desde " : ""}${fechaLarga(c.fecha)}</div>
+          <div class="corrida-range">${c.fecha_inicio && (abierta || c.fecha_final) ? (abierta ? `En curso desde ${diaHora(c.fecha_inicio)}` : `${diaHora(c.fecha_inicio)} — ${diaHora(c.fecha_final)}`) : `${abierta ? "En curso desde " : ""}${fechaLarga(c.fecha)}${c.fecha_inicio ? ` a las ${horaDe(c.fecha_inicio)}` : ""}${!abierta && c.fecha_final ? ` · finalizó ${String(c.fecha_final).slice(0, 10) === String(c.fecha).slice(0, 10) ? "" : `el ${fechaLarga(String(c.fecha_final).slice(0, 10))} `}a las ${horaDe(c.fecha_final)}` : ""}`}</div>
         </div>
         <div class="corrida-mover">
           <button type="button" data-accion="subir" data-id="${c.id}" title="Subir esta corrida" aria-label="Subir esta corrida">${ICONO_SUBIR}</button>
@@ -264,6 +409,24 @@ function tarjeta(c) {
       ${detalle ? `<div class="corrida-range">${detalle}</div>` : ""}
       ${semaforo(c)}
       <div class="corrida-acciones">${acciones.join("")}</div>
+      <div class="editar-panel" id="ed-panel-${c.id}" style="display:none">
+        <div class="two-col">
+          <div class="field"><label>Nombre</label><input type="text" maxlength="60" id="ed-nombre-${c.id}" value="${escapeHtml(c.nombre)}"></div>
+          <div class="field"><label>Tipo de proceso</label><select id="ed-tipo-${c.id}">${["JSA", "JCC", "JSC"].map((t) => `<option value="${t}"${t === c.tipo_proceso ? " selected" : ""}>${t}</option>`).join("")}</select></div>
+        </div>
+        <div class="two-col" style="margin-top:10px">
+          <div class="field"><label>Hora de inicio</label><input type="datetime-local" id="ed-inicio-${c.id}" value="${escapeHtml(c.fecha_inicio ? String(c.fecha_inicio).slice(0, 16) : "")}"></div>
+          ${abierta
+            ? '<div class="field"><label>Hora de fin</label><div class="hint-line">Se pone al finalizar la corrida.</div></div>'
+            : `<div class="field"><label>Hora de fin</label><input type="datetime-local" id="ed-fin-${c.id}" value="${escapeHtml(c.fecha_final ? String(c.fecha_final).slice(0, 16) : "")}"></div>`}
+        </div>
+        <div class="hint-line" id="ed-sugerencia-${c.id}"></div>
+        <div id="ed-msg-${c.id}"></div>
+        <div class="two-col" style="margin-top:8px">
+          <button class="btn-link strong" data-accion="guardar-editar" data-id="${c.id}">Guardar cambios</button>
+          <button class="btn-link" data-accion="cancelar-editar" data-id="${c.id}">Cancelar</button>
+        </div>
+      </div>
       <div class="editar-panel" id="res-panel-${c.id}" style="display:none">
         <div class="hint-line" style="margin-bottom:10px">Resultado de la corrida. La materia prima se completa sola con la suma de los lotes; el rendimiento sale de dividir el producto terminado entre la materia prima.</div>
         ${filas.join("")}
@@ -275,7 +438,8 @@ function tarjeta(c) {
       </div>
       <div class="productos-panel" id="prod-panel-${c.id}" style="display:none">
         <div class="prod-lista">${listaProductos}</div>
-        ${prods.length ? "" : `<button class="btn-link" data-accion="editar-producto" data-id="${c.id}" style="margin-top:10px">+ Registrar resultado</button>`}
+        ${formProductoHtml(c)}
+        <div style="margin-top:10px"><button class="btn-link" data-accion="editar-producto" data-id="${c.id}">Otros datos de la corrida (materia prima, horas de pulpeado, volumen, Brix, semilla, cáscara)</button></div>
       </div>
     </div>`;
 }
@@ -396,6 +560,26 @@ function colocarTarjeta(el, destino, antes) {
 })();
 
 // ---------- acciones de cada tarjeta
+// «20-Dic-JCC» a partir de una fecha (AAAA-MM-DD) y un tipo: el nombre de siempre de una corrida de maracuyá
+const nombreDe = (dia, tipo) => { const [, m, d] = String(dia).slice(0, 10).split("-").map(Number); return `${String(d).padStart(2, "0")}-${["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"][m - 1]}-${tipo}`; };
+// si la corrida terminó otro día, ofrece el nombre con la fecha de fin (como en naranja)
+function sugerirNombre(id) {
+  const caja = $(`ed-sugerencia-${id}`), fin = $(`ed-fin-${id}`), nombre = $(`ed-nombre-${id}`), tipo = $(`ed-tipo-${id}`);
+  if (!caja || !nombre) return;
+  const sug = fin && fin.value ? nombreDe(fin.value, tipo.value) : "";
+  caja.innerHTML = sug && sug !== nombre.value.trim()
+    ? `Con la fecha de fin el nombre sería «${escapeHtml(sug)}». <button type="button" class="btn-link strong" style="padding:0" data-accion="usar-nombre-fin" data-id="${id}" data-nombre="${escapeHtml(sug)}">Usar ese nombre</button>` : "";
+}
+cont.addEventListener("change", (ev) => {
+  const t = ev.target;
+  if (t.id && t.id.startsWith("ed-tipo-")) {                                       // al cambiar el tipo, el nombre cambia el suyo («19-Dic-JCC» → «19-Dic-JSC»)
+    const id = t.id.split("-").pop(), nombre = $(`ed-nombre-${id}`), c = todas.find((x) => x.id === Number(id));
+    const viejo = c ? c.tipo_proceso : null;
+    if (viejo && nombre.value.trim().endsWith(`-${viejo}`)) nombre.value = nombre.value.trim().slice(0, -viejo.length) + t.value;
+  }
+  if (t.id && /^ed-(tipo|fin|nombre)-/.test(t.id)) sugerirNombre(t.id.split("-").pop());
+});
+cont.addEventListener("input", (ev) => { if (ev.target.id && ev.target.id.startsWith("ed-nombre-")) sugerirNombre(ev.target.id.split("-").pop()); });
 const alternar = (el) => { el.style.display = el.style.display === "none" ? "block" : "none"; };
 cont.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button[data-accion]");
@@ -410,11 +594,60 @@ cont.addEventListener("click", async (ev) => {
     return;
   }
   const c = todas.find((x) => x.id === id);
-  const panel = $(`res-panel-${id}`), panelProd = $(`prod-panel-${id}`), msg = $(`res-msg-${id}`);
-  if (accion === "editar") { panelProd.style.display = "none"; alternar(panel); }
-  else if (accion === "productos") { panel.style.display = "none"; alternar(panelProd); }
-  else if (accion === "editar-producto") { panelProd.style.display = "none"; panel.style.display = "block"; panel.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  const panel = $(`res-panel-${id}`), panelProd = $(`prod-panel-${id}`), panelEd = $(`ed-panel-${id}`), msg = $(`res-msg-${id}`);
+  if (accion === "editar") { panelProd.style.display = "none"; panel.style.display = "none"; alternar(panelEd); sugerirNombre(id); }
+  else if (accion === "usar-nombre-fin") { $(`ed-nombre-${id}`).value = b.dataset.nombre; sugerirNombre(id); }
+  else if (accion === "cancelar-editar") panelEd.style.display = "none";
+  else if (accion === "guardar-editar") {
+    const emsg = $(`ed-msg-${id}`), fin = $(`ed-fin-${id}`), nombre = $(`ed-nombre-${id}`).value.trim();
+    if (!nombre) { emsg.innerHTML = '<div class="msg bad">Asigne un nombre a la corrida.</div>'; return; }
+    try {
+      await apiPost(`/api/maracuya/corridas/${id}/datos`, { nombre, tipo_proceso: $(`ed-tipo-${id}`).value, fecha_inicio: $(`ed-inicio-${id}`).value || null, fecha_final: fin ? fin.value || null : null });
+      avisar("Horas guardadas.", "ok"); await cargar();
+    } catch (e) { emsg.innerHTML = `<div class="msg bad">${escapeHtml(e.message)}</div>`; }
+  }
+  else if (accion === "productos") { panel.style.display = "none"; panelEd.style.display = "none"; alternar(panelProd); }
+  else if (accion === "editar-producto") { panelProd.style.display = "none"; panelEd.style.display = "none"; panel.style.display = "block"; panel.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
   else if (accion === "cancelar-resultado") panel.style.display = "none";
+  else if (accion === "toggle-form-producto") {
+    const form = $(`prod-form-${id}`), abrir = form.style.display === "none";
+    form.style.display = abrir ? "block" : "none";
+    b.textContent = abrir ? "Cerrar" : "+ Agregar producto";
+    if (abrir) reiniciarFormProducto(id);
+  }
+  else if (accion === "guardar-producto") {
+    const msgP = $(`prod-msg-${id}`), form = $(`prod-form-${id}`), sel = $(`prod-cat-${id}`);
+    const nombre = sel.value === "__otro__" ? $(`prod-nombre-${id}`).value.trim() : sel.value;
+    const dato = (k) => { const v = $(`prod-${k}-${id}`).value.trim().replace(",", "."); return v === "" ? null : Number(v); };
+    const cuerpo = { producto: nombre, tambores: dato("tambores"), peso_tambor_kg: dato("peso"), pt_kg: null, volumen_litros: dato("litros"),
+                     cuenta_como_pt: $(`prod-cuentapt-${id}`).checked, observaciones: $(`prod-obs-${id}`).value.trim() };
+    if (!nombre) { msgP.innerHTML = '<div class="msg bad">Escriba el nombre del producto.</div>'; return; }
+    if ([cuerpo.tambores, cuerpo.peso_tambor_kg, cuerpo.volumen_litros].some((x) => Number.isNaN(x))) { msgP.innerHTML = '<div class="msg bad">Hay un valor que no es un número.</div>'; return; }
+    const editando = form.dataset.editando;
+    b.disabled = true;
+    try {
+      await apiPost(`/api/maracuya/corridas/${id}/productos${editando ? "/" + editando : ""}`, cuerpo);
+      avisar(editando ? "Producto corregido." : "Producto agregado.", "ok");
+      await cargar(); const p2 = $(`prod-panel-${id}`); if (p2) p2.style.display = "block";
+    } catch (e) { msgP.innerHTML = `<div class="msg bad">${escapeHtml(e.message)}</div>`; b.disabled = false; }
+  }
+  else if (accion === "editar-producto-lista" && c) {
+    const pr = (c.productos || []).find((x) => String(x.id) === b.dataset.pid);
+    if (!pr) return;
+    const form = $(`prod-form-${id}`); form.style.display = "block"; $(`prod-form-toggle-${id}`).textContent = "Cerrar";
+    reiniciarFormProducto(id);
+    const sel = $(`prod-cat-${id}`), conocido = PRODUCTOS_SALIDA.some((x) => x.nombre === pr.producto);
+    if (conocido) sel.value = pr.producto; else { sel.value = "__otro__"; const n = $(`prod-nombre-${id}`); n.style.display = ""; n.value = pr.producto; }
+    $(`prod-tambores-${id}`).value = pr.tambores ?? ""; $(`prod-peso-${id}`).value = pr.peso_tambor_kg ?? ""; $(`prod-litros-${id}`).value = pr.volumen_litros ?? "";
+    $(`prod-obs-${id}`).value = pr.observaciones || ""; $(`prod-cuentapt-${id}`).checked = pr.cuenta_como_pt;
+    form.dataset.editando = pr.id; $(`prod-guardar-${id}`).textContent = "Guardar cambios"; actualizarPtProducto(id);
+    form.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  else if (accion === "eliminar-producto" && c) {
+    if (!(await confirmar("¿Quitar este producto de la corrida?"))) return;
+    try { await apiDelete(`/api/maracuya/corridas/${id}/productos/${b.dataset.pid}`); avisar("Producto quitado.", "ok"); await cargar(); const p2 = $(`prod-panel-${id}`); if (p2) p2.style.display = "block"; }
+    catch (e) { avisar(e.message); }
+  }
   else if (accion === "guardar-resultado") {
     const cuerpo = {};
     panel.querySelectorAll("input[data-campo]").forEach((i) => { const v = i.value.trim().replace(",", "."); cuerpo[i.dataset.campo] = v === "" ? null : Number(v); });
@@ -427,10 +660,10 @@ cont.addEventListener("click", async (ev) => {
     const faltan = [];
     if (!c.n_lotes) faltan.push("no tiene lotes de fruta");
     if (!(Number(c.pt_kg) > 0)) faltan.push("no tiene producto terminado");
-    if (!(Number(c.horas_pulpeado) > 0)) faltan.push("no tiene horas de pulpeado");
     const texto = faltan.length ? `La corrida ${c.nombre} ${faltan.join(", ")}. ¿Finalizarla de todos modos?` : `¿Finalizar la corrida ${c.nombre}?`;
-    if (!(await confirmar(texto))) return;
-    try { await apiPost(`/api/maracuya/corridas/${id}/finalizar`, {}); avisar(`Corrida ${c.nombre} finalizada.`, "ok"); await cargar(); }
+    const horaFin = await pedirHoraFin(texto);
+    if (!horaFin) return;
+    try { await apiPost(`/api/maracuya/corridas/${id}/finalizar`, { fecha_final: horaFin }); avisar(`Corrida ${c.nombre} finalizada.`, "ok"); await cargar(); }
     catch (e) { avisar(e.message); }
   } else if (accion === "reabrir" && c) {
     try { await apiPost(`/api/maracuya/corridas/${id}/reabrir`, {}); avisar(`Corrida ${c.nombre} reabierta.`, "ok"); await cargar(); }
@@ -443,7 +676,7 @@ cont.addEventListener("click", async (ev) => {
 });
 
 // ---------- formulario «nueva corrida»
-const form = $("formNuevaCorrida"), ncFecha = $("ncFecha"), ncTipo = $("ncTipo"), ncNombre = $("ncNombre"), ncMsg = $("ncMsg"), ncOrg = $("ncOrg");
+const form = $("formNuevaCorrida"), ncFecha = $("ncFecha"), ncTipo = $("ncTipo"), ncNombre = $("ncNombre"), ncMsg = $("ncMsg");
 // el mismo nombre y código que va a darle el servidor: día-mes y tipo; si ese día ya hubo otra del mismo tipo, «(2)», «(3)»…
 function nombreNuevo() {
   if (!ncFecha.value) return null;
@@ -456,7 +689,7 @@ function nombreNuevo() {
 }
 function sugerir() {
   const n = nombreNuevo();
-  ncNombre.innerHTML = n ? `Se llamará <b>${escapeHtml(n.nombre)}</b>${ncOrg.checked ? " (orgánica NP)" : ""}.` : "";
+  ncNombre.innerHTML = n ? `Se llamará <b>${escapeHtml(n.nombre)}</b>.` : "";
 }
 $("btnMostrarForm").addEventListener("click", () => {
   const mostrar = form.style.display === "none";
@@ -473,7 +706,7 @@ $("btnMostrarForm").addEventListener("click", () => {
   }
 });
 $("btnCancelarCorrida").addEventListener("click", () => { form.style.display = "none"; });
-[ncFecha, ncTipo, ncOrg].forEach((e) => e.addEventListener("change", sugerir));
+[ncFecha, ncTipo].forEach((e) => e.addEventListener("change", sugerir));
 $("btnCrearCorrida").addEventListener("click", async () => {
   if (!ncFecha.value) { ncMsg.innerHTML = '<div class="msg bad">Elija la fecha de la corrida.</div>'; return; }
   if ((ncFecha.min && ncFecha.value < ncFecha.min) || (ncFecha.max && ncFecha.value > ncFecha.max)) {
@@ -482,7 +715,7 @@ $("btnCrearCorrida").addEventListener("click", async () => {
   const b = $("btnCrearCorrida");
   b.disabled = true;
   try {
-    const r = await apiPost("/api/maracuya/corridas", { fecha: ncFecha.value, tipo_proceso: ncTipo.value, variante: ncOrg.checked ? "ORG NP" : null, lotes: [] });
+    const r = await apiPost("/api/maracuya/corridas", { fecha: ncFecha.value, tipo_proceso: ncTipo.value, variante: null, lotes: [] });
     form.style.display = "none"; ncMsg.innerHTML = "";
     avisar(`Corrida creada: ${r.nombre}.`, "ok");
     await cargar();

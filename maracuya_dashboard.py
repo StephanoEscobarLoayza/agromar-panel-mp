@@ -48,10 +48,13 @@ def clave_nombre(nombre) -> str:
 _MESES_NOMBRE = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"]        # abreviados, como se escriben en la planta
 
 
-def nombre_de_codigo(codigo, defecto=None) -> str:
+def nombre_de_codigo(codigo, defecto=None, manual=None) -> str:
     """El nombre con que se muestra una corrida, con el mes abreviado y guiones, a partir de su código de lote de producto
     terminado: MY-260710-JCC -> «10-Jul-JCC»; si ese día hubo otra del mismo tipo, MY-260710-JCC-2 -> «10-Jul-JCC (2)».
-    Si el código no tiene esa forma se devuelve `defecto` (o, sin él, el código tal cual)."""
+    Si el código no tiene esa forma se devuelve `defecto` (o, sin él, el código tal cual). Si la corrida tiene un nombre
+    escrito a mano (`manual`), ese manda."""
+    if manual and str(manual).strip():
+        return str(manual).strip()
     m = re.fullmatch(r"MY-(\d{2})(\d{2})(\d{2})-(.+?)(?:-(\d+))?", str(codigo or "").strip().upper())
     if not m or not 1 <= int(m.group(2)) <= 12:
         return defecto if defecto is not None else str(codigo or "")
@@ -100,7 +103,7 @@ def fila_de(c) -> dict:
     if rend is None and pt and mp:
         rend = pt / mp
     return {
-        "id": c["id"], "fecha": _dia(c["fecha"]).isoformat(), "nombre": nombre_de_codigo(c.get("codigo_lote_pt"), c["hoja"]), "tipo": tipo_de(c), "variante": c.get("variante"),
+        "id": c["id"], "fecha": _dia(c["fecha"]).isoformat(), "nombre": nombre_de_codigo(c.get("codigo_lote_pt"), c["hoja"], c.get("nombre_manual")), "tipo": tipo_de(c), "variante": c.get("variante"),
         "codigo": c.get("codigo_lote_pt"), "mp_kg": mp, "pt_kg": pt, "rend": rend, "tambores": c.get("tambores"),
         "n_lotes": c.get("n_lotes") or 0, "horas": _f(c.get("horas_pulpeado")), "volumen_l": _f(c.get("volumen_litros")),
         "brix_tk": _f(c.get("brix_tk")), "peso_tambor_kg": _f(c.get("peso_tambor_kg")),

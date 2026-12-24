@@ -77,18 +77,28 @@ def asegurar_tablas(engine) -> None:
 # lectura de valores tal como los escribe la hoja
 # ---------------------------------------------------------------------------
 def numero(s) -> Optional[float]:
-    """«4.859,90» → 4859.9; «10,06» → 10.06; «7848,71» → 7848.71; «» → None."""
+    """Lee el número con coma o con punto decimal: «4,859.90» y «4.859,90» → 4859.9; «10,06» y «10.06» → 10.06; «» → None.
+    Con los dos signos, el último es el decimal. Con uno solo, es de miles si lo siguen exactamente tres cifras («22.985» → 22985)."""
     s = (s or "").strip().replace(" ", "")
     if not s:
         return None
-    if "," in s:
-        s = s.replace(".", "").replace(",", ".")
+    if "," in s and "." in s:
+        dec, mil = ("," , ".") if s.rfind(",") > s.rfind(".") else (".", ",")
+        s = s.replace(mil, "").replace(dec, ".")
+    elif "," in s:
+        s = s.replace(",", "") if re.fullmatch(r"\d{1,3}(,\d{3})+", s) else s.replace(",", ".")
     elif re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
         s = s.replace(".", "")
     try:
         return float(s)
     except ValueError:
         return None
+
+
+def brix(s) -> Optional[float]:
+    """El Brix nunca pasa de 100: «10,060» o «10.060» es 10.06, no 10060."""
+    n = numero(s)
+    return n / 1000 if n is not None and n > 100 else n
 
 
 def entero(s) -> Optional[int]:
@@ -145,7 +155,7 @@ def leer_pestana(filas) -> dict:
             continue
         out["lotes"].append({
             "lote_numero": int(lote), "proveedor": _celda(f, 1) or None, "procedencia": _celda(f, 2) or None,
-            "fecha_ingreso": fecha(_celda(f, 3)), "brix_recepcion": numero(_celda(f, 4)), "mallas": entero(_celda(f, 5)),
+            "fecha_ingreso": fecha(_celda(f, 3)), "brix_recepcion": brix(_celda(f, 4)), "mallas": entero(_celda(f, 5)),
             "pallets": entero(_celda(f, 6)), "peso_neto_kg": numero(_celda(f, 7)),
             "estado": _celda(f, 8).upper() or None, "ubicacion": _celda(f, 9) or None, "observaciones": _celda(f, 10) or None,
         })

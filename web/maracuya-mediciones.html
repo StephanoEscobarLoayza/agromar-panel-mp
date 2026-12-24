@@ -202,17 +202,14 @@ document.getElementById("lotesTanque").addEventListener("keydown", (ev) => {
 document.getElementById("lotesTanque").addEventListener("focusout", (ev) => {
   if (ev.target.id === "otroLote") agregarOtroLote(ev.target);
 });
-// Lotes que se ofrecen: los de la corrida elegida y los de las demás corridas en curso, porque las corridas que trabajan en
-// paralelo comparten lotes y un tanque puede haberse alimentado con un lote registrado en la otra corrida.
+// Lotes que se ofrecen: solo los de la corrida elegida. Si un tanque se alimentó con un lote de otra corrida, se escribe con «+ otro».
 let detalleCorrida = null;             // corrida elegida con sus lotes (para el «estimado»)
 async function cargarLotesCorrida(corridaId) {
   lotesMarcados.clear();
-  const otras = corridas.filter((c) => c.estado === "abierta").map((c) => c.id);
-  const ids = [...new Set([Number(corridaId), ...otras])];
   try {
-    const detalles = await Promise.all(ids.map((id) => apiGet(`/api/maracuya/corridas/${id}`).catch(() => null)));
+    const d = await apiGet(`/api/maracuya/corridas/${Number(corridaId)}`);
     const vistos = new Map();
-    detalles.filter(Boolean).forEach((d) => d.lotes.forEach((l) => { if (l.lote_numero > 0 && !vistos.has(l.lote_numero)) vistos.set(l.lote_numero, { numero: l.lote_numero, proveedor: l.proveedor }); }));
+    d.lotes.forEach((l) => { if (l.lote_numero > 0 && !vistos.has(l.lote_numero)) vistos.set(l.lote_numero, { numero: l.lote_numero, proveedor: l.proveedor }); });
     lotesCorrida = [...vistos.values()].sort((a, b) => a.numero - b.numero);
   } catch (e) { lotesCorrida = []; }
   renderChipsNuevo();

@@ -90,6 +90,55 @@ class Reportes(unittest.TestCase):
         self.assertTrue(pdf.startswith(b"%PDF"))
         self.assertGreater(len(pdf), 3000)
 
+    TANQUES = [{"tanque": "TK1", "litros": 1000.0, "brix_inicial": 10.0, "brix_final": 11.0, "acidez": 3.0, "ph": 2.9, "ratio": 3.67, "lotes": [2901]},
+               {"tanque": "TK2", "litros": 3000.0, "brix_inicial": 11.0, "brix_final": 12.0, "acidez": 3.1, "ph": 2.9, "ratio": 3.87, "lotes": [2902]}]
+
+    def test_brix_promedio_de_los_tanques(self):
+        self.assertEqual(rep.brix_promedio_tanques(self.TANQUES), (11.5, False))              # (11 + 12) / 2, sin importar los litros
+        sin_brix = [self.TANQUES[0], {**self.TANQUES[1], "brix_final": None}]
+        self.assertEqual(rep.brix_promedio_tanques(sin_brix), (11.0, False))                  # un tanque sin Brix final no entra
+        self.assertEqual(rep.brix_promedio_tanques([]), (None, False))
+
+    def test_el_pdf_y_el_excel_traen_el_brix_promedio_de_los_tanques(self):
+        pdf = rep.generar_reporte_corrida_pdf(CORRIDA, LOTES, None, None, self.TANQUES)
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        wb = load_workbook(BytesIO(rep.generar_trazabilidad_xlsx(CORRIDA, LOTES, [], self.TANQUES)))
+        valores = [c.value for fila in wb["Tanques"].iter_rows() for c in fila if c.value is not None]
+        self.assertIn(11.5, valores)
+        self.assertTrue(any("Brix final promedio" in str(v) for v in valores))
+        ws = wb.worksheets[0]
+        resumen = {f[1].value: f[6].value for f in ws.iter_rows(min_row=1, max_row=40) if f[1].value}
+        self.assertEqual(resumen.get("Brix Promedio TK"), 11.5)                          # el promedio de los tanques
+        self.assertEqual(resumen.get("Volumen  litros"), 2300.0)
+
+    def test_los_productos_registrados_salen_en_el_pdf_y_el_excel(self):
+        productos = [{"producto": "Jugo Concentrado Congelado Maracuyá Convencional", "tambores": 9.0, "peso_tambor_kg": 250.0, "pt_kg": 2250.0,
+                      "volumen_litros": None, "cuenta_como_pt": True, "observaciones": None},
+                     {"producto": "Saldo", "tambores": 1.0, "peso_tambor_kg": 220.0, "pt_kg": 220.0, "volumen_litros": None, "cuenta_como_pt": False, "observaciones": None}]
+        self.assertEqual(rep._detalle_producto(productos[0]), "9 tambores × 250 kg")
+        self.assertEqual(rep._detalle_producto(productos[1]), "1 tambor × 220 kg")
+        pdf = rep.generar_reporte_corrida_pdf(CORRIDA, LOTES, None, None, self.TANQUES, productos)
+        import pypdf
+        texto = "\n".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(pdf)).pages)
+        self.assertIn("Jugo Concentrado Congelado", texto)
+        self.assertNotIn("Pulpa de maracuyá", texto)
+        wb = load_workbook(BytesIO(rep.generar_trazabilidad_xlsx(CORRIDA, LOTES, [], None, None, productos)))
+        self.assertEqual(wb["Productos"]["A4"].value, "Jugo Concentrado Congelado Maracuyá Convencional")
+        self.assertEqual(wb["Productos"]["F5"].value, "No")
+
+    def test_la_densidad_sale_de_la_tabla_de_la_hoja_de_planta(self):
+        import maracuya_ficha_xlsx as f
+        self.assertEqual(f.densidad_para(11.3), 1.04248)
+        self.assertEqual(f.densidad_para(10.99), 1.04123)          # se redondea a un decimal: 11.0
+        self.assertEqual(f.densidad_para(11.4), 1.0429)            # en la hoja de planta trae 1.029 (error de digitación)
+        self.assertIsNone(f.densidad_para(20))
+        self.assertIsNone(f.densidad_para(None))
+
+    def test_el_excel_de_una_corrida_sin_lotes_ni_datos_no_falla(self):
+        datos = rep.generar_trazabilidad_xlsx({"id": 1, "hoja": "19-diciembre-jcc my", "fecha": "2026-12-19", "tipo_proceso": "JCC", "codigo_lote_pt": "MY-261219-JCC",
+                                               "estado": "abierta"}, [], [])
+        self.assertEqual(load_workbook(BytesIO(datos)).worksheets[0].title, "19-diciembre-jcc my")
+
     def test_pdf_de_una_corrida_casi_vacia(self):
         pdf = rep.generar_reporte_corrida_pdf({"id": 1, "hoja": "x", "fecha": "2026-12-10", "tipo_proceso": "JCC", "codigo_lote_pt": "MY-261210-JCC", "estado": "abierta"}, [])
         self.assertTrue(pdf.startswith(b"%PDF"))
@@ -99,11 +148,15 @@ class Reportes(unittest.TestCase):
         datos = rep.generar_trazabilidad_xlsx(CORRIDA, LOTES, tambores)
         self.assertTrue(zipfile.is_zipfile(BytesIO(datos)))
         wb = load_workbook(BytesIO(datos))
-        self.assertEqual(wb.sheetnames, ["Trazabilidad", "Tambores"])
-        ws = wb["Trazabilidad"]
-        self.assertIn("11-Set-JSC", ws["A1"].value)
+        self.assertEqual(wb.sheetnames, ["11-Septiembre-jsc my", "Tambores"])         # la hoja se llama como en el Excel de planta
+        ws = wb.worksheets[0]
+        self.assertEqual(ws["B2"].value, "FECHA DE PROCESO:")
+        self.assertEqual(ws["B4"].value, "MARACUYA  11 Set")
+        self.assertEqual([ws.cell(row=5, column=c).value for c in (2, 3, 10, 13)], ["proceso", "Lote", "Peso Neto ", "peso con descuento"])
         valores = [c.value for fila in ws.iter_rows() for c in fila if c.value is not None]
         self.assertIn(2901, valores)
+        self.assertEqual(ws["M6"].value, "=+J6-P6*J6")                                 # las cuentas son fórmulas, como en la hoja de planta
+        self.assertEqual(ws["J8"].value, "=SUM(J6:J7)")
         self.assertEqual(wb["Tambores"]["C4"].value, 220.0)               # sin peso propio, el del tambor «nominal» de la corrida
 
     def _dashboard(self, corridas):

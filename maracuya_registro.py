@@ -210,16 +210,82 @@ def guardar_orden(engine, ids: List[int]) -> dict:
     return {"ok": True}
 
 
-def cambiar_estado(engine, corrida_id: int, estado: str) -> dict:
-    """Finalizar («cerrada») o reabrir («abierta») una corrida."""
+class Finalizacion(BaseModel):
+    fecha_final: Optional[str] = None          # «2026-12-14T20:17»: la hora (de Lima) en que terminó la corrida
+
+
+def _fecha_hora(txt: str) -> datetime:
+    for formato in ("%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            return datetime.strptime(txt.strip(), formato)
+        except ValueError:
+            pass
+    raise HTTPException(status_code=400, detail="La hora de término no es válida. Use el formato AAAA-MM-DD HH:MM.")
+
+
+class DatosCorrida(BaseModel):
+    nombre: Optional[str] = None              # vacío = el nombre que sale de la fecha y el tipo («19-Dic-JCC»)
+    tipo_proceso: Optional[str] = None
+    fecha_inicio: Optional[str] = None        # «2026-12-19T08:30»
+    fecha_final: Optional[str] = None
+
+
+def cambiar_datos(engine, corrida_id: int, p: DatosCorrida) -> dict:
+    """Corrige el nombre, el tipo de proceso, la hora de inicio y, si la corrida ya está finalizada, la de fin. Una hora vacía se borra.
+    El código del lote de producto terminado (el de los tambores) no cambia nunca."""
+    tipo = (p.tipo_proceso or "").strip().upper() or None
+    if tipo and tipo not in TIPOS:
+        raise HTTPException(status_code=400, detail="Elija el tipo de proceso: JSA, JCC o JSC.")
+    nombre = re.sub(r"\s+", " ", (p.nombre or "").strip())
+    if len(nombre) > 60:
+        raise HTTPException(status_code=400, detail="El nombre es demasiado largo (máximo 60 letras).")
     with engine.begin() as conn:
-        _existe(conn, corrida_id)
-        conn.execute(text("UPDATE my_corridas SET estado = :e WHERE id = :i"), {"e": estado, "i": corrida_id})
+        c = conn.execute(text("SELECT id, fecha, estado, codigo_lote_pt FROM my_corridas WHERE id = :i"), {"i": corrida_id}).first()
+        if c is None:
+            raise HTTPException(status_code=404, detail="Esa corrida no existe.")
+        if nombre and nombre == maracuya.nombre_de_codigo(c.codigo_lote_pt):
+            nombre = ""                                                  # es el de siempre: no hace falta guardarlo aparte
+        if nombre and conn.execute(text("SELECT 1 FROM my_corridas WHERE id <> :i AND lower(COALESCE(NULLIF(nombre_manual, ''), '')) = lower(:n)"),
+                                   {"i": corrida_id, "n": nombre}).first():
+            raise HTTPException(status_code=409, detail=f"Ya hay otra corrida llamada «{nombre}». Cambie el nombre.")
+        conn.execute(text("UPDATE my_corridas SET nombre_manual = :n" + (", tipo_proceso = :t" if tipo else "") + " WHERE id = :i"),
+                     {"n": nombre or None, "t": tipo, "i": corrida_id})
+        inicio = _fecha_hora(p.fecha_inicio) if (p.fecha_inicio or "").strip() else None
+        final = _fecha_hora(p.fecha_final) if (p.fecha_final or "").strip() and c.estado == "cerrada" else None
+        limite = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=5) + timedelta(days=1)
+        for h, etq in ((inicio, "inicio"), (final, "fin")):
+            if h and h > limite:
+                raise HTTPException(status_code=400, detail=f"La hora de {etq} no puede estar en el futuro.")
+        if inicio and final and final < inicio:
+            raise HTTPException(status_code=400, detail="La hora de fin no puede ser anterior a la de inicio.")
+        if c.estado == "cerrada":
+            conn.execute(text("UPDATE my_corridas SET fecha_inicio = :a, fecha_final = :b WHERE id = :i"), {"a": inicio, "b": final, "i": corrida_id})
+        else:
+            conn.execute(text("UPDATE my_corridas SET fecha_inicio = :a WHERE id = :i"), {"a": inicio, "i": corrida_id})
+    return {"ok": True}
+
+
+def cambiar_estado(engine, corrida_id: int, estado: str, fecha_final: Optional[str] = None) -> dict:
+    """Finalizar («cerrada», con la hora de término si se conoce) o reabrir («abierta», se borra esa hora) una corrida."""
+    with engine.begin() as conn:
+        c = _existe(conn, corrida_id)
+        final = None
+        if estado == "cerrada" and fecha_final:
+            final = _fecha_hora(fecha_final)
+            inicio = datetime.combine(c.fecha, datetime.min.time())
+            if final < inicio:
+                raise HTTPException(status_code=400, detail="La hora de término no puede ser anterior al día de la corrida.")
+            anotado = conn.execute(text("SELECT fecha_inicio FROM my_corridas WHERE id = :i"), {"i": corrida_id}).scalar()
+            if anotado and final < anotado:
+                raise HTTPException(status_code=400, detail="La hora de fin no puede ser anterior a la de inicio.")
+            if final > datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=5) + timedelta(days=1):
+                raise HTTPException(status_code=400, detail="La hora de término no puede estar en el futuro.")
+        conn.execute(text("UPDATE my_corridas SET estado = :e, fecha_final = :f WHERE id = :i"), {"e": estado, "f": final, "i": corrida_id})
     return {"ok": True, "estado": estado}
 
 
 def _existe(conn, corrida_id: int):
-    c = conn.execute(text("SELECT id, hoja, codigo_lote_pt FROM my_corridas WHERE id = :i"), {"i": corrida_id}).first()
+    c = conn.execute(text("SELECT id, hoja, codigo_lote_pt, fecha FROM my_corridas WHERE id = :i"), {"i": corrida_id}).first()
     if c is None:
         raise HTTPException(status_code=404, detail="Esa corrida no existe.")
     return c

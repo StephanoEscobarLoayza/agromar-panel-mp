@@ -41,6 +41,15 @@ class Valores(unittest.TestCase):
         self.assertEqual(rc.numero("10,06"), 10.06)
         self.assertEqual(rc.numero("7848,71"), 7848.71)
         self.assertEqual(rc.numero("22.985"), 22985.0)
+        # la hoja de Google entrega los números con coma de miles y punto decimal
+        self.assertEqual(rc.numero("4,859.90"), 4859.9)
+        self.assertEqual(rc.numero("5,568.00"), 5568.0)
+        self.assertEqual(rc.numero("22,985.50"), 22985.5)
+        self.assertEqual(rc.numero("10.06"), 10.06)
+        self.assertEqual(rc.numero("788.10"), 788.1)
+        self.assertEqual(rc.numero("7,345"), 7345.0)
+        self.assertEqual(rc.brix("10.060"), 10.06)
+        self.assertEqual(rc.brix("11.56"), 11.56)
         self.assertIsNone(rc.numero(""))
         self.assertIsNone(rc.numero("SALDO"))
 

@@ -91,8 +91,8 @@ def _params(p: DatosParada) -> dict:
 
 def _nombres(conn, ids) -> dict:
     """{id de corrida: nombre con el que se muestra} (el mismo «10-Jul-JCC» de todas las pantallas)."""
-    return {r[0]: nombre_de_codigo(r[1], r[2]) for r in conn.execute(
-        text("SELECT id, codigo_lote_pt, hoja FROM my_corridas WHERE id = ANY(:ids)"), {"ids": list(ids)})}
+    return {r[0]: nombre_de_codigo(r[1], r[2], r[3]) for r in conn.execute(
+        text("SELECT id, codigo_lote_pt, hoja, nombre_manual FROM my_corridas WHERE id = ANY(:ids)"), {"ids": list(ids)})}
 
 
 def _solape(conn, corrida_id, hora_inicio, hora_fin, excluir_id=None):
@@ -253,13 +253,13 @@ def filas_para_excel(conn, desde: date, hasta: date) -> list:
     """Las paradas que empezaron entre dos fechas (`hasta` cuenta el día completo), con el nombre de su corrida."""
     out = []
     for r in conn.execute(text(
-            f"""SELECT c.codigo_lote_pt, c.hoja, p.turno, p.hora_inicio, p.hora_fin, {_DURACION.format(a='p')} AS min_total,
+            f"""SELECT c.codigo_lote_pt, c.hoja, c.nombre_manual, p.turno, p.hora_inicio, p.hora_fin, {_DURACION.format(a='p')} AS min_total,
                        p.area_proceso, p.tipo_parada, p.equipo_afectado, p.descripcion_falla,
                        p.responsable_solucion, p.solucion_obs, p.recomendacion
                 FROM my_paradas p JOIN my_corridas c ON c.id = p.corrida_id
                 WHERE p.hora_inicio >= :d AND p.hora_inicio < :h
                 ORDER BY p.hora_inicio"""), {"d": desde, "h": hasta + timedelta(days=1)}):
         f = dict(r._mapping)
-        f["corrida"] = nombre_de_codigo(f.pop("codigo_lote_pt"), f.pop("hoja"))
+        f["corrida"] = nombre_de_codigo(f.pop("codigo_lote_pt"), f.pop("hoja"), f.pop("nombre_manual"))
         out.append(f)
     return out

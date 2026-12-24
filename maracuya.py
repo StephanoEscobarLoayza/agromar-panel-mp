@@ -27,6 +27,7 @@ from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
 import maracuya_recepcion as _recep
+import maracuya_productos as _productos
 import maracuya_tanques as _tanques
 from maracuya_dashboard import armar as armar_dashboard, armar_lotes as armar_dashboard_lotes, avisos_corrida, clave_nombre, fmt_kg as _fmt_kg, nombre_de_codigo
 
@@ -54,7 +55,10 @@ _DDL = [
         cascara_kg      NUMERIC(12,2),
         estado          TEXT NOT NULL DEFAULT 'cerrada',
         posicion        INTEGER,
-        creado          TIMESTAMPTZ NOT NULL DEFAULT now()
+        creado          TIMESTAMPTZ NOT NULL DEFAULT now(),
+        fecha_final     TIMESTAMP,
+        fecha_inicio    TIMESTAMP,
+        nombre_manual   TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS my_corrida_lotes (
         id                SERIAL PRIMARY KEY,
@@ -121,6 +125,9 @@ _DDL = [
 _MIGRACIONES = [
     "ALTER TABLE my_corridas ADD COLUMN IF NOT EXISTS estado TEXT NOT NULL DEFAULT 'cerrada'",
     "ALTER TABLE my_corridas ADD COLUMN IF NOT EXISTS posicion INTEGER",
+    "ALTER TABLE my_corridas ADD COLUMN IF NOT EXISTS fecha_final TIMESTAMP",        # hora (de Lima) en que se finalizó la corrida
+    "ALTER TABLE my_corridas ADD COLUMN IF NOT EXISTS fecha_inicio TIMESTAMP",       # hora (de Lima) en que empezó la corrida
+    "ALTER TABLE my_corridas ADD COLUMN IF NOT EXISTS nombre_manual TEXT",           # nombre escrito a mano; vacío = el que sale de la fecha y el tipo
 ]
 
 _tablas_listas = False
@@ -138,12 +145,12 @@ def asegurar_tablas(engine) -> None:
             "AND to_regclass('public.my_despachos') IS NOT NULL AND to_regclass('public.my_tambores') IS NOT NULL "
             "AND to_regclass('public.my_paradas') IS NOT NULL) AS existen, "
             "(SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'my_corridas' "
-            "AND column_name IN ('estado', 'posicion')) AS columnas")).first()
+            "AND column_name IN ('estado', 'posicion', 'fecha_final', 'fecha_inicio', 'nombre_manual')) AS columnas")).first()
         if not est.existen:
             conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_DDL})
             for sentencia in _DDL:
                 conn.execute(text(sentencia))
-        elif est.columnas < 2:
+        elif est.columnas < 5:
             conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_DDL})
             for sentencia in _MIGRACIONES:
                 conn.execute(text(sentencia))
@@ -211,7 +218,7 @@ _AGREGADOS_LOTES = """
 
 _CAMPOS_CORRIDA = """c.id, c.hoja, c.fecha, c.tipo_proceso, c.variante, c.codigo_lote_pt, c.mp_kg, c.horas_pulpeado,
     c.volumen_litros, c.tambores, c.peso_tambor_kg, c.pt_kg, c.rendimiento, c.brix_tk, c.densidad, c.masa_jugo_kg,
-    c.semilla_kg, c.cascara_kg, c.estado, c.posicion"""
+    c.semilla_kg, c.cascara_kg, c.estado, c.posicion, c.fecha_inicio, c.fecha_final, c.nombre_manual"""
 
 
 def _corrida_dict(r) -> dict:
@@ -222,7 +229,7 @@ def _corrida_dict(r) -> dict:
         elif isinstance(v, (date, datetime)):
             m[k] = v.isoformat()
     if m.get("codigo_lote_pt"):
-        m["nombre"] = nombre_de_codigo(m["codigo_lote_pt"], m.get("hoja"))      # «05-May-JCC»; la hoja de origen sigue en `hoja`
+        m["nombre"] = nombre_de_codigo(m["codigo_lote_pt"], m.get("hoja"), m.get("nombre_manual"))      # «05-May-JCC»; la hoja de origen sigue en `hoja`
     return m
 
 
@@ -231,7 +238,7 @@ def _lotes_de(conn, corrida_id: int) -> List[dict]:
     filas = conn.execute(text("""
         SELECT l.orden, l.lote_numero, l.grp, l.fecha_ingreso, l.procedencia, l.distrito, l.proveedor, l.peso_neto_kg, l.mallas,
                l.peso_con_dscto_kg, l.brix_recepcion, l.brix_linea, l.pct_dscto, l.kg_dscto,
-               (SELECT json_agg(json_build_object('corrida_id', c2.id, 'hoja', c2.hoja, 'fecha', c2.fecha, 'codigo_lote_pt', c2.codigo_lote_pt)
+               (SELECT json_agg(json_build_object('corrida_id', c2.id, 'hoja', c2.hoja, 'fecha', c2.fecha, 'codigo_lote_pt', c2.codigo_lote_pt, 'nombre_manual', c2.nombre_manual)
                                 ORDER BY c2.fecha, c2.id)
                 FROM my_corrida_lotes l2 JOIN my_corridas c2 ON c2.id = l2.corrida_id
                 WHERE l2.lote_numero = l.lote_numero AND l2.corrida_id <> l.corrida_id) AS tambien_en
@@ -240,7 +247,7 @@ def _lotes_de(conn, corrida_id: int) -> List[dict]:
     salida = []
     for f in filas:
         d = _corrida_dict(f)
-        d["tambien_en"] = [{**t, "nombre": nombre_de_codigo(t["codigo_lote_pt"], t.get("hoja"))} for t in (d.get("tambien_en") or [])]
+        d["tambien_en"] = [{**t, "nombre": nombre_de_codigo(t["codigo_lote_pt"], t.get("hoja"), t.get("nombre_manual"))} for t in (d.get("tambien_en") or [])]
         salida.append(d)
     return salida
 
@@ -372,7 +379,9 @@ def lista_corridas(conn, camp_desde: Optional[str] = None, camp_hasta: Optional[
     """), par).fetchall()
     corridas = [_corrida_dict(f) for f in filas]
     lotes_distintos = corridas[0].get("lotes_distintos", 0) if corridas else 0
+    productos = _productos.por_corridas(conn, [c["id"] for c in corridas])
     for c in corridas:
+        c["productos"] = productos.get(c["id"], [])
         c.pop("lotes_distintos", None)
         c["avisos"] = avisos_corrida(c)
         for k in ("suma_lotes_kg", "sin_proveedor", "sin_procedencia", "sin_brix"):
@@ -679,10 +688,15 @@ def crear_router(engine) -> APIRouter:
         asegurar_tablas(engine)
         return reg.borrar_corrida(engine, corrida_id)
 
-    @router.post("/api/maracuya/corridas/{corrida_id}/finalizar")
-    def corrida_finalizar(corrida_id: int):
+    @router.post("/api/maracuya/corridas/{corrida_id}/datos")
+    def corrida_datos(corrida_id: int, p: reg.DatosCorrida):
         asegurar_tablas(engine)
-        return reg.cambiar_estado(engine, corrida_id, "cerrada")
+        return reg.cambiar_datos(engine, corrida_id, p)
+
+    @router.post("/api/maracuya/corridas/{corrida_id}/finalizar")
+    def corrida_finalizar(corrida_id: int, p: Optional[reg.Finalizacion] = None):
+        asegurar_tablas(engine)
+        return reg.cambiar_estado(engine, corrida_id, "cerrada", p.fecha_final if p else None)
 
     @router.post("/api/maracuya/corridas/{corrida_id}/reabrir")
     def corrida_reabrir(corrida_id: int):
@@ -702,7 +716,8 @@ def crear_router(engine) -> APIRouter:
             d = reg.detalle_corrida(conn, corrida_id)
             paradas = par_.listar(conn, corrida_id)
             tanques = tq_.listar(conn, corrida_id)
-        pdf = rep.generar_reporte_corrida_pdf(d["corrida"], d["lotes"], d["alertas"], paradas, tanques)
+            productos = _productos.listar(conn, corrida_id)
+        pdf = rep.generar_reporte_corrida_pdf(d["corrida"], d["lotes"], d["alertas"], paradas, tanques, productos)
         return _archivo(pdf, f"cuadre-maracuya-{d['corrida']['nombre']}.pdf", "application/pdf", inline=True)
 
     @router.get("/api/maracuya/corridas/{corrida_id}/trazabilidad.xlsx")
@@ -716,7 +731,8 @@ def crear_router(engine) -> APIRouter:
             import maracuya_paradas as par_, maracuya_tanques as tq_
             tq_.asegurar_tablas(engine)
             paradas, tanques = par_.listar(conn, corrida_id), tq_.listar(conn, corrida_id)
-        xlsx = rep.generar_trazabilidad_xlsx(d["corrida"], d["lotes"], tambores, tanques, paradas)
+            productos = _productos.listar(conn, corrida_id)
+        xlsx = rep.generar_trazabilidad_xlsx(d["corrida"], d["lotes"], tambores, tanques, paradas, productos)
         return _archivo(xlsx, f"trazabilidad-maracuya-{d['corrida']['nombre']}.xlsx",
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
@@ -820,6 +836,28 @@ def crear_router(engine) -> APIRouter:
     def parada_quitar(parada_id: int):
         asegurar_tablas(engine)
         return par.eliminar(engine, parada_id)
+
+    # ---- productos de una corrida, como en naranja (ver maracuya_productos.py)
+    @router.get("/api/maracuya/corridas/{corrida_id}/productos")
+    def productos_de_corrida(corrida_id: int):
+        with engine.connect() as conn:
+            return _productos.listar(conn, corrida_id)
+
+    @router.post("/api/maracuya/corridas/{corrida_id}/productos")
+    def producto_nuevo(corrida_id: int, p: _productos.DatosProducto):
+        asegurar_tablas(engine)
+        _productos.asegurar_tablas(engine)
+        return _productos.crear(engine, corrida_id, p)
+
+    @router.post("/api/maracuya/corridas/{corrida_id}/productos/{producto_id}")
+    def producto_editar(corrida_id: int, producto_id: int, p: _productos.DatosProducto):
+        _productos.asegurar_tablas(engine)
+        return _productos.editar(engine, corrida_id, producto_id, p)
+
+    @router.delete("/api/maracuya/corridas/{corrida_id}/productos/{producto_id}")
+    def producto_borrar(corrida_id: int, producto_id: int):
+        _productos.asegurar_tablas(engine)
+        return _productos.borrar(engine, corrida_id, producto_id)
 
     # ---- medición de tanques (ver maracuya_tanques.py)
     import maracuya_tanques as tq
