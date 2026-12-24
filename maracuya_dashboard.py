@@ -104,7 +104,7 @@ def fila_de(c) -> dict:
         rend = pt / mp
     return {
         "id": c["id"], "fecha": _dia(c["fecha"]).isoformat(), "nombre": nombre_de_codigo(c.get("codigo_lote_pt"), c["hoja"], c.get("nombre_manual")), "tipo": tipo_de(c), "variante": c.get("variante"),
-        "codigo": c.get("codigo_lote_pt"), "mp_kg": mp, "pt_kg": pt, "rend": rend, "tambores": c.get("tambores"),
+        "codigo": c.get("codigo_lote_pt"), "mp_kg": mp, "neto_kg": _f(c.get("suma_neto_kg")) or mp, "pt_kg": pt, "rend": rend, "tambores": c.get("tambores"),
         "n_lotes": c.get("n_lotes") or 0, "horas": _f(c.get("horas_pulpeado")), "volumen_l": _f(c.get("volumen_litros")),
         "brix_tk": _f(c.get("brix_tk")), "peso_tambor_kg": _f(c.get("peso_tambor_kg")),
     }
@@ -119,6 +119,7 @@ def _kpis(filas, paradas=()) -> dict:
     mp_rend = sum(f["mp_kg"] for f in con_rend)
     return {
         "mp_kg": round(mp, 3),
+        "neto_kg": round(sum(f["neto_kg"] for f in filas), 3),         # el peso de la fruta sin el descuento
         "corridas": len(filas),
         "promedio_kg": round(mp / len(con_mp), 3) if con_mp else 0.0,
         "pt_kg": round(sum(f["pt_kg"] or 0 for f in filas), 3),
@@ -213,6 +214,9 @@ def armar(corridas, entregas, desde: date, hasta: date, tipo, limites: dict, par
     for f in actual:
         f["min_parado"] = round(min_por_corrida.get(f["id"], 0.0), 1)
 
+    serie = _serie(sel, desde, hasta, gran)
+    for bloque, neto in zip(serie, _serie([{**f, "mp_kg": f["neto_kg"]} for f in sel], desde, hasta, gran)):
+        bloque["neto_kg"] = neto["mp_kg"]
     por_tipo = _por_tipo(actual)
     ultimas = ultima_por_tipo(filas, desde)
     for t in por_tipo:
@@ -229,7 +233,7 @@ def armar(corridas, entregas, desde: date, hasta: date, tipo, limites: dict, par
         "kpis": _kpis(sel, paradas),
         "kpis_anterior": _kpis(sel_prev, paradas) if hay_anterior else None,
         "por_tipo": por_tipo,
-        "serie": _serie(sel, desde, hasta, gran),
+        "serie": serie,
         "corridas": sorted(sel, key=lambda f: (f["fecha"], f["id"]), reverse=True),
         "proveedores": _top_por(entregas, ids_sel, "proveedor", 10),
         "procedencias": _top_por(entregas, ids_sel, "procedencia", 8),

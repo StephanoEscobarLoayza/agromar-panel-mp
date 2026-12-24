@@ -109,7 +109,7 @@
 
         <div class="two-col">
           <div class="field"><label for="responsable">Responsable de solución</label><select id="responsable"></select></div>
-          <div class="field"><label for="equipo">Equipo afectado</label><input type="text" id="equipo" placeholder="Equipo o componente afectado"></div>
+          <div class="field"><label for="equipoSel">Equipo afectado</label><select id="equipoSel"></select><input type="text" id="equipo" aria-label="Nombre del equipo" placeholder="Escriba el equipo" style="display:none;margin-top:8px"></div>
         </div>
 
         <div class="field"><label for="descFalla">Descripción de la falla</label><textarea id="descFalla" rows="2" placeholder="Descripción de la falla ocurrida"></textarea></div>
@@ -186,9 +186,29 @@
 <script>
 Campanas.rotular("maracuya", "Maracuyá");
 const TURNOS = ["DÍA", "NOCHE"];
-const AREAS = ["Abastecimiento", "Extracción", "Estandarizado", "Concentrador", "Caldero", "Envasado"];
+const AREAS = ["Abastecimiento", "Pulpeado", "Estandarizado", "Concentrador", "Caldero", "Envasado"];
 const TIPOS = ["Mecánico", "Eléctrico", "Operativo", "Limpieza/CIP", "Calidad", "Espera producción", "Falta material"];
 const RESPONSABLES = ["Mantenimiento", "Maquinista"];
+const EQUIPOS = ["Tolva", "Cilindro rotatorio", "Elevador de fruta", "Escobillas", "Faja de selección", "Termomecánica", "Gusano elevador 1", "Pantalón",
+  "Estrujadora 1 (mayor)", "Estrujadora 2 (menor)", "Centrífuga 1", "Centrífuga 2", "Pulpeadora", "Refinadora", "Centrífuga Clara", "Tanque"];
+// lista de equipos; con «Otro…» aparece la casilla para escribirlo. El valor que se guarda es siempre el de la casilla.
+const opcionesEquipo = (valor) => {
+  const otro = !!valor && !EQUIPOS.includes(valor);
+  return `<option value="">Seleccionar</option>` + EQUIPOS.map((e) => `<option value="${escapeHtml(e)}"${e === valor ? " selected" : ""}>${escapeHtml(e)}</option>`).join("")
+    + `<option value="__otro__"${otro ? " selected" : ""}>Otro…</option>`;
+};
+function elegirEquipo(sel, casilla) {          // al cambiar la lista
+  const otro = sel.value === "__otro__";
+  casilla.style.display = otro ? "" : "none";
+  casilla.value = otro ? "" : sel.value;
+  if (otro) casilla.focus();
+}
+function ponerEquipo(valor) {                  // en el formulario de nueva parada
+  const sel = document.getElementById("equipoSel");
+  sel.innerHTML = opcionesEquipo(valor);
+  F.equipo.value = valor || "";
+  F.equipo.style.display = sel.value === "__otro__" ? "" : "none";
+}
 
 const F = {
   corrida: document.getElementById("corrida"),
@@ -216,6 +236,8 @@ F.turno.innerHTML = opciones(TURNOS, "Seleccionar");
 F.area.innerHTML = opciones(AREAS, "Seleccionar");
 F.tipo.innerHTML = opciones(TIPOS, "Seleccionar");
 F.responsable.innerHTML = opciones(RESPONSABLES, "Seleccionar");
+ponerEquipo("");
+document.getElementById("equipoSel").addEventListener("change", (ev) => elegirEquipo(ev.target, F.equipo));
 
 function fmtMinutos(min) {
   if (min === null || min === undefined) return "—";
@@ -299,7 +321,7 @@ document.getElementById("btnTanqueLleno").addEventListener("click", () => {
   F.area.value = area;
   F.tipo.value = "Espera producción";
   F.responsable.value = "Maquinista";
-  F.equipo.value = "Tanque";
+  ponerEquipo("Tanque");
   if (!F.turno.value) F.turno.value = "DÍA";
   F.descFalla.value = `Se presentó una parada operativa en el área de ${area} debido a que el tanque alcanzó su capacidad máxima de llenado${caudal ? `, con la línea operando a un caudal de ${caudal}` : ""}, quedando el producto en espera para el ${proceso}.`;
   F.solucion.value = `Se mantuvo el producto en el tanque a la espera de la reanudación del ${proceso}, dejando constancia de la condición operativa para su seguimiento.`;
@@ -365,7 +387,8 @@ function filaEdicion(p) {
         <div class="field"><label>Tipo de parada</label>${sel("tipo", TIPOS, p.tipo_parada, "Seleccionar")}</div>
         <div class="field"><label>Responsable de solución</label>${sel("resp", RESPONSABLES, p.responsable_solucion, "Seleccionar")}</div>
       </div>
-      <div class="field"><label>Equipo afectado</label>${inp("equipo", p.equipo_afectado)}</div>
+      <div class="field"><label>Equipo afectado</label><select class="ed-equipo-sel" style="width:100%">${opcionesEquipo(p.equipo_afectado || "")}</select>
+        <input type="text" class="ed-equipo" aria-label="Nombre del equipo" placeholder="Escriba el equipo" value="${escapeHtml(p.equipo_afectado || "")}" style="width:100%;margin-top:8px${p.equipo_afectado && !EQUIPOS.includes(p.equipo_afectado) ? "" : ";display:none"}"></div>
       <div class="field"><label>Descripción de la falla</label>${ta("desc", p.descripcion_falla)}</div>
       <div class="field"><label>Solución y/o observaciones</label>${ta("sol", p.solucion_obs)}</div>
       <div class="field"><label>Recomendación</label>${ta("rec", p.recomendacion)}</div>
@@ -421,6 +444,10 @@ lista.addEventListener("click", async (ev) => {
   }
 });
 
+lista.addEventListener("change", (ev) => {
+  if (ev.target.classList.contains("ed-equipo-sel")) elegirEquipo(ev.target, ev.target.parentElement.querySelector(".ed-equipo"));
+});
+
 F.corrida.addEventListener("change", () => { renderTambien(true); cargarParadas(); });
 
 btnGuardar.addEventListener("click", async () => {
@@ -449,7 +476,8 @@ btnGuardar.addEventListener("click", async () => {
     if (guardada === null) { mensaje.innerHTML = ""; return; }          // la persona prefirió no registrarla (se cruzaba con otra parada)
     const nCorr = guardada && guardada.ids ? guardada.ids.length : 1;
     mensaje.innerHTML = `<div class="msg ok">${nCorr > 1 ? `Parada registrada en ${nCorr} corridas.` : "Parada registrada."}</div>`;
-    ["equipo", "descFalla", "solucion", "recomendacion"].forEach(k => F[k].value = "");
+    ["descFalla", "solucion", "recomendacion"].forEach(k => F[k].value = "");
+    ponerEquipo("");
     [F.descFalla, F.solucion, F.recomendacion].forEach(el => { el.style.height = ""; });
     F.fin.value = "";
     F.inicio.value = ahoraLocal();

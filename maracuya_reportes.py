@@ -7,13 +7,14 @@ Son funciones puras: reciben los datos ya leídos y devuelven los bytes del arch
 import re
 from datetime import datetime
 from io import BytesIO
+from typing import Optional
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from reportlab.lib.colors import HexColor
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
+from reportlab.platypus import KeepTogether, Paragraph, Spacer, Table, TableStyle
 
 from reporte_base import (
     FOREST_2, OK, OK_BG, PAGE_W, MARGIN, TEXT, WARN, WARN_BG,
@@ -61,19 +62,26 @@ def _pct(r):
 
 
 def _grid_kpis(kpis):
-    """Tarjetas de a 3 por fila; una sola en la fila va centrada."""
-    ancho = (PAGE_W - 2 * MARGIN - 2 * 6) / 3
-    filas = []
-    for i in range(0, len(kpis), 3):
-        tarjetas = [kpi_card(etq, valor, ancho, color_valor=color) for etq, valor, color in kpis[i:i + 3]]
-        faltan = 3 - len(tarjetas)
-        filas.append(["", tarjetas[0], ""] if faltan == 2 else tarjetas + [""] * faltan)
-    t = Table(filas, colWidths=[ancho] * 3, spaceBefore=4)
-    t.setStyle(TableStyle([
-        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-        ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-    ]))
-    return t
+    """Hasta 4 tarjetas por fila, repartidas parejo; cada fila ocupa todo el ancho, así no quedan huecos."""
+    n_filas = -(-len(kpis) // 4) or 1
+    base, extra = divmod(len(kpis), n_filas)
+    bloques, i = [], 0
+    for f in range(n_filas):
+        fila = kpis[i:i + base + (1 if f < extra else 0)]
+        i += len(fila)
+        ancho = ANCHO_UTIL / len(fila)
+        t = Table([[kpi_card(etq, valor, ancho - 6, color_valor=color) for etq, valor, color in fila]], colWidths=[ancho] * len(fila), spaceBefore=4)
+        t.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ]))
+        bloques.append(t)
+    return KeepTogether(bloques)
+
+
+def _junto(valor: str, detalle: str) -> str:
+    """Un dato principal con otro en chico al costado, para usar una sola tarjeta."""
+    return f'{valor}  <font size="9" color="#6B6B63">{detalle}</font>'
 
 
 def _anillo_y_barras(rend, mp, pt):
@@ -125,6 +133,33 @@ def _detalle_producto(p):
     ) if x) or "—"
 
 
+def jugo_obtenido(corrida: dict, mediciones) -> Optional[float]:
+    """Litros de jugo de la corrida: el volumen anotado en la corrida y, si no hay, la suma de los litros de sus tanques."""
+    anotado = _f(corrida.get("volumen_litros"))
+    return anotado or (sum(_f(m.get("litros")) or 0 for m in mediciones or []) or None)
+
+
+def jugo_simple(corrida: dict, lotes: list, mediciones) -> Optional[dict]:
+    """Los datos del jugo simple, calculados como en la hoja de planta (y en el Excel de la corrida): masa = litros × densidad, donde la
+    densidad es la anotada en la corrida o la de la tabla según el Brix de los tanques; el rendimiento es la masa entre la MP."""
+    import maracuya_ficha_xlsx as ficha
+    litros = jugo_obtenido(corrida, mediciones)
+    if not litros:
+        return None
+    brix = brix_promedio_tanques(mediciones)[0]
+    brix = round(brix, 2) if brix is not None else (_f(corrida.get("brix_tk")) or None)
+    if brix is None:                                        # sin tanques: el Brix de línea de los lotes, ponderado por sus kg
+        pares = [(_f(l.get("peso_neto_kg")), _f(l.get("brix_linea"))) for l in lotes]
+        kg = sum(p for p, b in pares if p and b)
+        brix = sum(p * b for p, b in pares if p and b) / kg if kg else None
+    densidad = _f(corrida.get("densidad")) or ficha.densidad_para(brix) or ficha.DENSIDAD_USUAL
+    masa = litros * densidad
+    con = _f(corrida.get("mp_kg")) or sum(_f(l.get("peso_con_dscto_kg")) or 0 for l in lotes)
+    neto = sum(_f(l.get("peso_neto_kg")) or 0 for l in lotes)
+    return {"litros": litros, "brix": brix, "densidad": densidad, "masa_kg": masa,
+            "rend": masa / con if con else None, "rend_neto": masa / neto if neto else None}
+
+
 def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, paradas=None, mediciones=None, productos=None) -> bytes:
     """corrida y lotes: como los devuelve maracuya_registro.detalle_corrida. alertas: textos de diferencias que conviene revisar.
     paradas: las de maracuya_paradas.listar (con duracion_minutos); mediciones: las de maracuya_tanques.listar."""
@@ -149,44 +184,48 @@ def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, parada
         *seccion("Resumen"),
     ]
     kpis = [("MP procesada", f"{fmt_kg(mp)} kg" if mp else "—", TEXT), ("Lotes de fruta", str(len(lotes)), TEXT)]
-    if pt:
-        kpis.append(("Producto terminado", f"{fmt_kg(pt)} kg", TEXT))
-    if tambores:
-        kpis.append(("Tambores", f"{fmt_tambores(tambores)}" + (f" × {fmt_kg(peso_t)} kg" if peso_t else ""), TEXT))
-    if _f(corrida.get("volumen_litros")):
-        kpis.append(("Volumen", f"{fmt_kg(corrida['volumen_litros'])} L", TEXT))
     brix_tk, brix_ponderado = brix_promedio_tanques(mediciones)
     if brix_tk is not None:
-        kpis.append(("Brix promedio de tanques", fmt_num(brix_tk, 2), TEXT))
+        kpis.append(("Brix prom. tanques", fmt_num(brix_tk, 2), TEXT))
     elif _f(corrida.get("brix_tk")):
         kpis.append(("Brix del tanque", fmt_num(_f(corrida["brix_tk"]), 1), TEXT))
     if horas:
         kpis.append(("Horas de pulpeado", fmt_num(horas, 1), TEXT))
         if mp:
             kpis.append(("MP por hora", f"{fmt_kg(mp / horas)} kg", TEXT))
-    if _f(corrida.get("semilla_kg")):
-        kpis.append(("Semilla", f"{fmt_kg(corrida['semilla_kg'])} kg", TEXT))
-    if _f(corrida.get("cascara_kg")):
-        kpis.append(("Cáscara", f"{fmt_kg(corrida['cascara_kg'])} kg", TEXT))
     paradas_cerradas = [p for p in paradas if p.get("duracion_minutos") is not None]
     min_parado = sum(float(p["duracion_minutos"]) for p in paradas_cerradas)
     if paradas:
         kpis.append(("Tiempo parado", fmt_minutos(min_parado) + (" · hay una en curso" if len(paradas_cerradas) < len(paradas) else ""), TEXT))
+    if _f(corrida.get("semilla_kg")):
+        kpis.append(("Semilla", f"{fmt_kg(corrida['semilla_kg'])} kg", TEXT))
+    if _f(corrida.get("cascara_kg")):
+        kpis.append(("Cáscara", f"{fmt_kg(corrida['cascara_kg'])} kg", TEXT))
+    # los datos que van juntos comparten tarjeta: litros con su masa, producto con sus tambores y el rendimiento de jugo con y sin descuento
+    js = jugo_simple(corrida, lotes, mediciones)
+    if js:
+        kpis.append(("Jugo obtenido", _junto(f"{fmt_kg(js['litros'])} L", f"{fmt_kg(js['masa_kg'])} kg"), TEXT))
+    detalle_tambores = (f"{fmt_tambores(tambores)}" + (f" × {fmt_kg(peso_t)} kg" if peso_t else " tambores")) if tambores else ""
+    if pt:
+        kpis.append(("Producto terminado", _junto(f"{fmt_kg(pt)} kg", detalle_tambores) if detalle_tambores else f"{fmt_kg(pt)} kg", TEXT))
+    elif tambores:
+        kpis.append(("Tambores", detalle_tambores, TEXT))
+    if js and js["rend"] is not None:
+        valor = _pct(js["rend"])
+        kpis.append(("Rendimiento de jugo simple", _junto(valor, f"{_pct(js['rend_neto'])} sin dscto.") if js["rend_neto"] is not None else valor, TEXT))
     story.append(_grid_kpis(kpis))
     story.append(Spacer(1, 6 * mm))
 
     if rend and pt and mp:
         story.extend(seccion("Rendimiento de producción"))
         story.append(_anillo_y_barras(rend, mp, pt))
-        story.append(Spacer(1, 1 * mm))
-        story.append(Paragraph("El rendimiento es el producto terminado dividido entre la MP procesada.", style_footnote))
         story.append(Spacer(1, 3 * mm))
 
     story.extend(seccion(f"Lotes de fruta consumidos ({len(lotes)})", largo=True))
     story.append(_tabla_lotes(lotes) if lotes else Paragraph("Todavía no hay lotes de fruta registrados en esta corrida.", style_footnote))
     if lotes:
         story.append(Spacer(1, 2 * mm))
-        story.append(Paragraph(f"Suma de los lotes: {fmt_kg(suma)} kg (peso neto menos el descuento). La barra de «Kg usados» compara los lotes entre sí.", style_footnote))
+        story.append(Paragraph(f"Suma de los lotes: {fmt_kg(suma)} kg.", style_footnote))
 
     salidas = []
     if productos:                                   # los que se registran en la corrida (producto terminado, saldos, enjuagues…)
@@ -206,9 +245,6 @@ def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, parada
         story.append(Spacer(1, 8 * mm))
         story.extend(seccion(f"Productos de salida ({len(salidas)})"))
         story.append(tabla(["Producto", "Detalle", "Kg"], salidas, [70 * mm, 74 * mm, 24 * mm], align_derecha_desde=2))
-        if corrida.get("codigo_lote_pt"):
-            story.append(Spacer(1, 2 * mm))
-            story.append(Paragraph(f"Código del lote de producto terminado: {corrida['codigo_lote_pt']}. Cada tambor lleva ese código y su número.", style_footnote))
 
     if mediciones:
         story.append(Spacer(1, 8 * mm))
@@ -218,12 +254,9 @@ def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, parada
             story.append(g_tanques)
             story.append(Spacer(1, 3 * mm))
         story.append(_tabla_mediciones(mediciones))
-        story.append(Spacer(1, 2 * mm))
-        story.append(Paragraph("Brix, acidez y pH medidos en cada tanque. El ratio es el Brix final dividido entre la acidez.", style_footnote))
         if brix_tk is not None:
-            story.append(Spacer(1, 1 * mm))
-            story.append(Paragraph(f"<b>Brix promedio de los tanques: {fmt_num(brix_tk, 2)} °Bx</b> — "
-                                   + "suma del Brix final de cada tanque dividida entre el número de tanques.", style_footnote))
+            story.append(Spacer(1, 2 * mm))
+            story.append(Paragraph(f"<b>Brix promedio de los tanques: {fmt_num(brix_tk, 2)} °Bx</b>", style_footnote))
 
     if paradas:
         story.append(Spacer(1, 8 * mm))
@@ -279,12 +312,6 @@ def generar_reporte_periodo_pdf(d: dict) -> bytes:
     if k.get("n_paradas"):
         kpis.append(("Tiempo parado", fmt_minutos(k.get("min_parado") or 0), TEXT))
     story.append(_grid_kpis(kpis))
-    if corridas:
-        story.append(Spacer(1, 4 * mm))
-        story.append(Paragraph(
-            "El rendimiento del período se pondera por la MP de cada corrida, no es un promedio de porcentajes, y solo cuenta las corridas "
-            "que tienen producto terminado. En la tabla de corridas se muestra el de cada una.", style_footnote))
-
     def tipo_de(c):
         return c["tipo"] if c["tipo"] in TIPOS_ORDEN else "Otro"
 
@@ -302,8 +329,7 @@ def generar_reporte_periodo_pdf(d: dict) -> bytes:
         story.append(ColumnasApiladas(ANCHO_UTIL, 150, etiquetas_t, [(t, color_tipo(t)) for t in presentes], valores))
         story.append(Spacer(1, 1 * mm))
         story.append(Paragraph(
-            "Kg de MP por semana (cada columna parte del lunes), según el tipo de proceso de cada corrida." if por_semana
-            else "Kg de MP por día, según el tipo de proceso de cada corrida.", style_footnote))
+            "Kg de MP por semana" if por_semana else "Kg de MP por día", style_footnote))
 
     if d.get("por_tipo"):
         story.append(Spacer(1, 6 * mm))
@@ -316,8 +342,7 @@ def generar_reporte_periodo_pdf(d: dict) -> bytes:
         } for t in d["por_tipo"]], ancho_etq=70))
         story.append(Spacer(1, 1 * mm))
         n_tot = (d.get("total_periodo") or {}).get("corridas", sum(t["corridas"] for t in d["por_tipo"]))
-        story.append(Paragraph(f"Total del período (todos los tipos): {n_tot} {'corrida' if n_tot == 1 else 'corridas'} · {fmt_kg(mp_total)} kg. "
-                               "El porcentaje es sobre la MP de todos los tipos.", style_footnote))
+        story.append(Paragraph(f"Total del período (todos los tipos): {n_tot} {'corrida' if n_tot == 1 else 'corridas'} · {fmt_kg(mp_total)} kg", style_footnote))
 
     story.append(Spacer(1, 6 * mm))
     story.extend(seccion(f"Corridas del período ({len(corridas)})", largo=True))
@@ -334,8 +359,6 @@ def generar_reporte_periodo_pdf(d: dict) -> bytes:
                       _pct(sum(c["pt_kg"] for c in con_pt) / mp_pt) if mp_pt else "—"])
         story.append(tabla(["Corrida", "Fecha", "Tipo", "MP kg", "PT kg", "Rend."], filas,
                            [44 * mm, 23 * mm, 16 * mm, 46 * mm, 22 * mm, 20 * mm], align_derecha_desde=4))
-        story.append(Spacer(1, 2 * mm))
-        story.append(Paragraph("La barra de «MP kg» lleva el color del tipo de proceso, con los mismos colores que en Dashboards.", style_footnote))
     else:
         story.append(Paragraph("Ninguna corrida en este período.", style_footnote))
 
@@ -355,9 +378,9 @@ def generar_reporte_periodo_pdf(d: dict) -> bytes:
                                                "nota": f"{x['min'] / tot_p * 100:.0f} %", "color": CAMP} for x in items], ancho_etq=110))
             story.append(Spacer(1, 4 * mm))
 
-    for titulo, clave, ancho_etq, nota in (
-        ("Proveedores del período (por MP entregada)", "proveedores", 182, "Los nombres van abreviados en el gráfico (S.A.C., Coop.). El porcentaje es sobre la MP de los proveedores mostrados."),
-        ("Procedencias del período (por MP entregada)", "procedencias", 120, "El porcentaje es sobre la MP de las procedencias mostradas."),
+    for titulo, clave, ancho_etq in (
+        ("Proveedores del período (por MP entregada)", "proveedores", 182),
+        ("Procedencias del período (por MP entregada)", "procedencias", 120),
     ):
         filas = d.get(clave) or []
         if not filas:
@@ -369,8 +392,6 @@ def generar_reporte_periodo_pdf(d: dict) -> bytes:
             "etiqueta": corto_proveedor(x["nombre"]), "valor": x["kg"], "texto": fmt_kg(x["kg"]) + " kg",
             "nota": f"{x['kg'] / total * 100:.0f} %", "color": FOREST_2,
         } for x in filas], ancho_etq=ancho_etq))
-        story.append(Spacer(1, 1 * mm))
-        story.append(Paragraph(nota, style_footnote))
 
     pie = "Resumen de producción"
     doc.build(story, onFirstPage=lambda c, dd: header_footer(c, dd, pie), onLaterPages=lambda c, dd: header_footer(c, dd, pie))

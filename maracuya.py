@@ -212,6 +212,7 @@ def _hoy_peru() -> date:
 _AGREGADOS_LOTES = """
     (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id) AS n_lotes,
     (SELECT SUM(l.peso_con_dscto_kg) FROM my_corrida_lotes l WHERE l.corrida_id = c.id) AS suma_lotes_kg,
+    (SELECT SUM(l.peso_neto_kg) FROM my_corrida_lotes l WHERE l.corrida_id = c.id) AS suma_neto_kg,
     (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id AND COALESCE(l.proveedor, '') = '') AS sin_proveedor,
     (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id AND COALESCE(l.procedencia, '') = '') AS sin_procedencia,
     (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id AND l.brix_recepcion IS NULL) AS sin_brix"""
@@ -384,7 +385,7 @@ def lista_corridas(conn, camp_desde: Optional[str] = None, camp_hasta: Optional[
         c["productos"] = productos.get(c["id"], [])
         c.pop("lotes_distintos", None)
         c["avisos"] = avisos_corrida(c)
-        for k in ("suma_lotes_kg", "sin_proveedor", "sin_procedencia", "sin_brix"):
+        for k in ("suma_lotes_kg", "suma_neto_kg", "sin_proveedor", "sin_procedencia", "sin_brix"):
             c.pop(k, None)
     fechas = [c["fecha"] for c in corridas]
     return {

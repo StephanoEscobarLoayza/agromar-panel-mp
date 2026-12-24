@@ -116,7 +116,7 @@ const resumen = document.getElementById("resumen");
 const verMasCaja = document.getElementById("verMasCaja");
 const verMas = document.getElementById("verMas");
 let todos = [];
-const f = { filtro: "todos", q: "", todos: false, orden: "numero", asc: true };
+const f = { filtro: "todos", q: "", todos: false, orden: "numero", asc: false };
 const LIMITE = 60;
 // mismo criterio que el servidor para reconocer un proveedor escrito de dos formas (sin tildes, puntos ni comas; «S.A.C.» = «SAC»)
 function claveNombre(n) {
@@ -137,7 +137,7 @@ const COLS = [
   { id: "bx", etq: "Brix", der: true, valor: (x) => x.brix_recepcion },
   { id: "ultima", etq: "Corrida", valor: (x) => (x.ultima ? x.ultima.fecha : "") + String(x.numero).padStart(8, "0") },
 ];
-const ASC_POR_DEFECTO = new Set(["numero", "proveedor", "procedencia", "ingreso"]);
+const ASC_POR_DEFECTO = new Set(["proveedor", "procedencia", "ingreso"]);
 
 // el estado que dice la hoja de recepción, reducido a tres: ESPERA, SALDO o FINAL
 function estadoDe(x) {

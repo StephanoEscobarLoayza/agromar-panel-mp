@@ -111,6 +111,21 @@ class Reportes(unittest.TestCase):
         self.assertEqual(resumen.get("Brix Promedio TK"), 11.5)                          # el promedio de los tanques
         self.assertEqual(resumen.get("Volumen  litros"), 2300.0)
 
+    def test_el_pdf_trae_el_jugo_obtenido(self):
+        import pypdf
+        sin_volumen = {**CORRIDA, "volumen_litros": None}
+        self.assertEqual(rep.jugo_obtenido(sin_volumen, self.TANQUES), 4000.0)                  # 1000 + 3000 litros de los tanques
+        self.assertEqual(rep.jugo_obtenido({**CORRIDA, "volumen_litros": 2300.0}, self.TANQUES), 2300.0)   # manda el volumen anotado
+        self.assertIsNone(rep.jugo_obtenido(sin_volumen, []))
+        pdf = rep.generar_reporte_corrida_pdf(sin_volumen, LOTES, None, None, self.TANQUES)
+        texto = " ".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(pdf)).pages)
+        self.assertIn("4,000 L", texto)
+        js = rep.jugo_simple(sin_volumen, LOTES, self.TANQUES)
+        self.assertEqual(js["brix"], 11.5)
+        self.assertAlmostEqual(js["masa_kg"], 4000.0 * js["densidad"])
+        self.assertAlmostEqual(js["rend"], js["masa_kg"] / sin_volumen["mp_kg"])
+        self.assertIn("RENDIMIENTO DE JUGO SIMPLE", texto.upper())
+
     def test_los_productos_registrados_salen_en_el_pdf_y_el_excel(self):
         productos = [{"producto": "Jugo Concentrado Congelado Maracuyá Convencional", "tambores": 9.0, "peso_tambor_kg": 250.0, "pt_kg": 2250.0,
                       "volumen_litros": None, "cuenta_como_pt": True, "observaciones": None},

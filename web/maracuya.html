@@ -10,7 +10,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="style.css?v=20261224">
-<link rel="stylesheet" href="maracuya.css?v=20261223">
+<link rel="stylesheet" href="maracuya.css?v=20261224d">
 </head>
 <body class="camp-my" data-campana="maracuya">
 
@@ -249,9 +249,6 @@ function panelStock(d) {
   const s = d.stock;
   if (!s || !s.hay) return null;
   const sinNada = (x, f) => (x === null || x === undefined ? "—" : f(x));
-  const resumen = el("div", { class: "dv-kpis" },
-    tarjeta({ etiqueta: "En planta", valor: fmtKg(s.kg), unidad: "kg", nota: s.sin_kg ? `${s.sin_kg} ${s.sin_kg === 1 ? "lote" : "lotes"} sin saldo indicado en la hoja` : "Según la hoja de recepción de hoy" }),
-    tarjeta({ etiqueta: "Lotes", valor: fmtInt(s.lotes), nota: s.por_estado.map((e) => `${e.nombre}: ${fmtInt(e.lotes)}`).join(" · ") || null }));
   const cols = [
     { id: "numero", etq: "Lote", asc: true, valor: (x) => x.numero, celda: (x) => "#" + x.numero },
     { id: "prov", etq: "Proveedor", asc: true, valor: (x) => x.proveedor || "", celda: (x) => x.proveedor || "—" },
@@ -263,7 +260,7 @@ function panelStock(d) {
   const datos = s.lotes_planta.map((x) => ({ ...x, id: x.numero, mp_kg: x.saldo_kg }));
   const tabla = panel("Fruta en planta hoy", "Lotes en espera o con saldo, según la hoja de recepción · toque un encabezado para ordenar",
     datos.length ? tablaOrdenable(cols, datos, { col: "dias", asc: false }, 12) : vacio("No hay fruta en planta."));
-  return [resumen, tabla];
+  return [tabla];
 }
 
 function vistaLotes(d, pend) {
@@ -273,13 +270,21 @@ function vistaLotes(d, pend) {
     return [panel("Sin fruta recibida en este período", null, vacio(`No llegó fruta entre ${fmtRango(d.periodo.desde, d.periodo.hasta)}. Pruebe con «Campaña» para ver todo lo registrado.`)), ...stock];
   }
   const promedio = r.lotes ? r.kg / r.lotes : null, promedioAnt = ra && ra.lotes ? ra.kg / ra.lotes : null;
-  const kpis = el("div", { class: "dv-kpis" },
+  const tarjetaLotes = tarjeta({ etiqueta: "Lotes recibidos", valor: fmtInt(r.lotes), delta: ra ? delta(r.lotes, ra.lotes, "alto", "%") : null, comparado: comp });
+  tarjetaLotes.append(el("div", { class: "dv-kpi-segundo" },          // segundo dato en el mismo cuadro
+    el("div", { class: "dv-kpi-etq" }, "MP con descuento"),
+    el("div", { class: "dv-kpi-valor" }, fmtKg(r.con_dscto_kg), el("small", null, "kg"))));
+  const tarjetaPromedio = tarjeta({ etiqueta: "Promedio por lote", valor: fmtKg(promedio), unidad: "kg", delta: promedioAnt !== null ? delta(promedio, promedioAnt, "alto", "%") : null, comparado: comp });
+  const s = d.stock;
+  if (s && s.hay) tarjetaPromedio.append(el("div", { class: "dv-kpi-segundo" },          // la fruta en planta de hoy, según la hoja de recepción
+    el("div", { class: "dv-kpi-etq" }, "En planta hoy"),
+    el("div", { class: "dv-kpi-valor" }, fmtKg(s.kg), el("small", null, "kg")),
+    el("div", { class: "dv-kpi-nota" }, [`${fmtInt(s.lotes)} ${s.lotes === 1 ? "lote" : "lotes"}`, s.sin_kg ? `${fmtInt(s.sin_kg)} sin saldo en la hoja` : null].filter(Boolean).join(" · "))));
+  const kpis = el("div", { class: "dv-kpis lotes" },
     tarjeta({ etiqueta: "MP recibida", valor: fmtKg(r.kg), unidad: "kg", delta: ra ? delta(r.kg, ra.kg, "alto", "%") : null, comparado: comp,
       nota: "Peso neto de la fruta, antes del descuento", spark: sparkline(d.serie.map((b) => b.kg)) }),
-    tarjeta({ etiqueta: "MP con descuento", valor: fmtKg(r.con_dscto_kg), unidad: "kg", delta: ra && ra.con_dscto_kg ? delta(r.con_dscto_kg, ra.con_dscto_kg, "alto", "%") : null, comparado: comp,
-      nota: "Fruta que se paga, ya descontada" }),
-    tarjeta({ etiqueta: "Lotes recibidos", valor: fmtInt(r.lotes), delta: ra ? delta(r.lotes, ra.lotes, "alto", "%") : null, comparado: comp }),
-    tarjeta({ etiqueta: "Promedio por lote", valor: fmtKg(promedio), unidad: "kg", delta: promedioAnt !== null ? delta(promedio, promedioAnt, "alto", "%") : null, comparado: comp }),
+    tarjetaLotes,
+    tarjetaPromedio,
     tarjeta({ etiqueta: "Brix de recepción", valor: r.brix === null ? "—" : dec(r.brix, 2), unidad: "°Bx", delta: ra && r.brix !== null ? delta(r.brix, ra.brix, "alto", "pts") : null, comparado: comp,
       nota: "Promedio según los kg de cada lote" }),
     tarjeta({ etiqueta: "Descuento por fruta", valor: r.dscto_pct === null ? "—" : dec(r.dscto_pct, 2), unidad: "%", delta: ra && r.dscto_pct !== null ? delta(r.dscto_pct, ra.dscto_pct, "bajo", "pts") : null, comparado: comp,
@@ -297,11 +302,13 @@ function vistaLotes(d, pend) {
     { id: "kg", etq: "MP (kg)", der: true, asc: false, valor: (x) => x.kg, celda: (x, mx) => el("div", { class: "dv-celda-barra" }, el("span", null, fmtKg(x.kg)), el("span", { class: "mini" }, el("i", { style: `width:${Math.max(2, (x.kg / mx) * 100)}%` }))) },
     { id: "lotes", etq: "Lotes", der: true, asc: false, valor: (x) => x.lotes, celda: (x) => String(x.lotes) },
     { id: "brix", etq: "Brix", der: true, asc: false, valor: (x) => x.brix, celda: (x) => sinNada(x.brix, (v) => dec(v, 2)) },
-    { id: "dscto", etq: "Descuento", der: true, asc: false, valor: (x) => x.dscto_pct, celda: (x) => sinNada(x.dscto_pct, (v) => dec(v, 2) + " %") },
+    { id: "dscto", etq: "Dscto.", der: true, asc: false, valor: (x) => x.dscto_pct, celda: (x) => sinNada(x.dscto_pct, (v) => dec(v, 2) + " %") },
   ];
   const datosProv = d.proveedores.map((x, i) => ({ ...x, id: i, mp_kg: x.kg }));
   const provs = panel("Proveedores del período", "Fruta recibida y su calidad promedio, según los kg de cada lote · toque un encabezado para ordenar",
     datosProv.length ? tablaOrdenable(colsProv, datosProv, { col: "kg", asc: false }, 12) : vacio("No llegó fruta en este período."));
+
+  provs.classList.add("panel-prov");          // cinco columnas en media pantalla: la tabla va compacta (maracuya.css)
 
   const barras = (lista, vacioTxt) => (lista.length ? (() => {
     const tot = lista.reduce((s, p) => s + p.kg, 0) || 1;
@@ -341,8 +348,8 @@ function vistaProduccion(d, pend) {
   const porBloque = d.serie;
 
   const kpis = el("div", { class: "dv-kpis" },
-    tarjeta({ etiqueta: "MP procesada", valor: fmtKg(k.mp_kg), unidad: "kg", delta: a ? delta(k.mp_kg, a.mp_kg, "alto", "%") : null, comparado: comp,
-      nota: tipoAct ? `Solo ${tipoAct}` : null, spark: sparkline(porBloque.map((b) => b.mp_kg)) }),
+    tarjeta({ etiqueta: "MP procesada", valor: fmtKg(k.neto_kg), unidad: "kg", delta: a ? delta(k.neto_kg, a.neto_kg, "alto", "%") : null, comparado: comp,
+      nota: "Peso sin descuento" + (tipoAct ? ` · solo ${tipoAct}` : ""), spark: sparkline(porBloque.map((b) => b.neto_kg)) }),
     tarjeta({ etiqueta: "Corridas", valor: fmtInt(k.corridas), delta: a ? delta(k.corridas, a.corridas, "alto", "%") : null, comparado: comp,
       nota: tipoAct ? `Solo ${tipoAct}` : `${d.por_tipo.length} ${d.por_tipo.length === 1 ? "tipo" : "tipos"} de proceso` }),
     tarjeta({ etiqueta: "Promedio por corrida", valor: fmtKg(k.promedio_kg), unidad: "kg", delta: a ? delta(k.promedio_kg, a.promedio_kg, "alto", "%") : null, comparado: comp,

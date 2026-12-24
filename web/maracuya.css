@@ -84,3 +84,14 @@ a.tag:hover{text-decoration:underline}
 /* Dashboards de maracuyá: 6 tarjetas (con «Tiempo parado»): 3 por fila en pantalla ancha para que no quede una sola suelta */
 .camp-my .dv-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:640px){.camp-my .dv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Dashboards: «Proveedores del período» entra completa en su media pantalla */
+.panel-prov .dv-tabla th,.panel-prov .dv-tabla td{padding-left:5px;padding-right:5px}
+.panel-prov .dv-celda-barra{gap:6px}
+.panel-prov .dv-celda-barra .mini{width:28px}
+
+/* Dashboards «Lotes recibidos»: cinco tarjetas en una fila; la de lotes lleva además la MP con descuento */
+.camp-my .dv-kpis.lotes{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1040px){.camp-my .dv-kpis.lotes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.camp-my .dv-kpis.lotes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dv-kpi-segundo{margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
