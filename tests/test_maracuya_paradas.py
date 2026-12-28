@@ -83,6 +83,12 @@ class ExcelDelPeriodo(unittest.TestCase):
         libro = generar_paradas_periodo_xlsx(date(2026, 6, 1), date(2026, 6, 30), filas)
         self.assertTrue(libro.startswith(b"PK"))
         self.assertGreater(len(libro), 5000)
+        from io import BytesIO
+        from openpyxl import load_workbook
+        con_nombres = generar_paradas_periodo_xlsx(date(2026, 6, 1), date(2026, 6, 30), filas, turnos=par.TURNOS)
+        celdas = {str(c.value) for hoja in load_workbook(BytesIO(con_nombres)).worksheets for fila in hoja.iter_rows() for c in fila}
+        self.assertTrue({"Turno 1", "Turno 2"} <= celdas)
+        self.assertFalse({"Noche", "NOCHE", "DÍA"} & celdas)
 
 
 if __name__ == "__main__":

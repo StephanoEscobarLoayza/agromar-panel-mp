@@ -849,7 +849,7 @@ def crear_router(engine) -> APIRouter:
         from reporte_paradas import generar_paradas_periodo_xlsx
         with engine.connect() as conn:
             filas = par.filas_para_excel(conn, d_desde, d_hasta)
-        return _archivo(generar_paradas_periodo_xlsx(d_desde, d_hasta, filas), f"paradas-maracuya-{d_desde:%Y%m%d}-a-{d_hasta:%Y%m%d}.xlsx",
+        return _archivo(generar_paradas_periodo_xlsx(d_desde, d_hasta, filas, turnos=par.TURNOS), f"paradas-maracuya-{d_desde:%Y%m%d}-a-{d_hasta:%Y%m%d}.xlsx",
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
     @router.post("/api/maracuya/paradas")

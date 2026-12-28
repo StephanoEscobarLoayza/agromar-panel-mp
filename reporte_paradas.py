@@ -110,14 +110,17 @@ def _num(v):
 
 
 # ===================================================================== preparación de los datos
-def _preparar(paradas):
+TURNOS = {"DÍA": "Día", "NOCHE": "Noche"}      # cómo se escribe cada turno; maracuyá pasa sus propios nombres
+
+
+def _preparar(paradas, turnos=TURNOS):
     filas = []
     for p in paradas:
         ini, fin = p.get("hora_inicio"), p.get("hora_fin")
         turno = p.get("turno")
         filas.append({
             "corrida": p.get("corrida") or "—",
-            "turno": "Día" if turno == "DÍA" else "Noche" if turno == "NOCHE" else (turno or "Sin turno"),
+            "turno": turnos.get(turno) or turno or "Sin turno",
             "inicio": ini, "fin": fin, "min": _num(p.get("min_total")),
             "area": (p.get("area_proceso") or "").strip() or "Sin área",
             "tipo": (p.get("tipo_parada") or "").strip() or "Sin tipo",
@@ -316,7 +319,7 @@ def _tabla(ws, fila0, titulo, cabeceras, filas, formatos=None):
     return fila_enc, r
 
 
-def _hoja_analisis(wb, filas, desde, hasta):
+def _hoja_analisis(wb, filas, desde, hasta, turnos=TURNOS):
     ws = wb.create_sheet("Análisis")
     ws.sheet_properties.tabColor = _SALVIA
     ws.sheet_view.showGridLines = False
@@ -341,7 +344,7 @@ def _hoja_analisis(wb, filas, desde, hasta):
         datos = [(k, n, round(m, 1)) for k, n, m in _agrupar(filas, clave)]
         if clave == "turno":
             presentes = {d[0] for d in datos}
-            datos += [(tn, 0, 0) for tn in ("Día", "Noche") if tn not in presentes]
+            datos += [(tn, 0, 0) for tn in turnos.values() if tn not in presentes]
             datos.sort(key=lambda d: -d[2])
         t[nombre] = _tabla(ws, r, tit, [tit.replace("Por ", "").capitalize(), "Paradas", "Minutos"], datos, {3: "#,##0;-#,##0;"})
         r = t[nombre][1] + 3
@@ -423,7 +426,7 @@ def _hoja_datos(wb, filas):
     return ws
 
 
-def _hoja_detalle(wb, desde, hasta, paradas):
+def _hoja_detalle(wb, desde, hasta, paradas, turnos=TURNOS):
     """El listado legible/imprimible de siempre."""
     ws = wb.create_sheet("Detalle")
     ws.sheet_properties.tabColor = _GRIS
@@ -474,7 +477,7 @@ def _hoja_detalle(wb, desde, hasta, paradas):
         fila_fill = _EN_CURSO_FILL if fin is None else (_FILA_ALT_FILL if idx % 2 == 1 else None)
         fila = [
             p.get("corrida") or "—",
-            "Día" if p.get("turno") == "DÍA" else "Noche" if p.get("turno") == "NOCHE" else (p.get("turno") or "—"),
+            turnos.get(p.get("turno")) or p.get("turno") or "—",
             p.get("hora_inicio"), fin, p.get("min_total"),
             p.get("area_proceso") or "—", p.get("tipo_parada") or "—", p.get("equipo_afectado") or "—", p.get("descripcion_falla") or "—",
             p.get("responsable_solucion") or "—", p.get("solucion_obs") or "—", p.get("recomendacion") or "—",
@@ -648,16 +651,16 @@ def _hoja_tablero(ws, filas, desde, hasta, ws_an, t):
 
 
 # ===================================================================== entrada
-def generar_paradas_periodo_xlsx(desde, hasta, paradas) -> bytes:
+def generar_paradas_periodo_xlsx(desde, hasta, paradas, turnos=TURNOS) -> bytes:
     """desde/hasta: date. paradas: filas (corrida, turno, hora_inicio, hora_fin, min_total, area_proceso, tipo_parada,
     equipo_afectado, descripcion_falla, responsable_solucion, solucion_obs, recomendacion)."""
-    filas = _preparar(paradas)
+    filas = _preparar(paradas, turnos)
     wb = Workbook()
     ws_tab = wb.active
     ws_tab.title = "Tablero"
-    ws_an, tablas = _hoja_analisis(wb, filas, desde, hasta)
+    ws_an, tablas = _hoja_analisis(wb, filas, desde, hasta, turnos)
     _hoja_datos(wb, filas)
-    _hoja_detalle(wb, desde, hasta, paradas)
+    _hoja_detalle(wb, desde, hasta, paradas, turnos)
     _hoja_tablero(ws_tab, filas, desde, hasta, ws_an, tablas)
     wb.move_sheet("Análisis", offset=0)
     wb.active = 0

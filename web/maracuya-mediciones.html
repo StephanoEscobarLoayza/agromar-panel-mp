@@ -10,6 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="style.css?v=20261228b">
 <link rel="stylesheet" href="maracuya.css?v=20261226b">
+<style>#verAnteriores[hidden] { display: none; }</style>
 </head>
 <body class="camp-my" data-campana="maracuya">
 
@@ -64,6 +65,7 @@
         <div class="field">
           <label for="corrida">Corrida</label>
           <select id="corrida"></select>
+          <button type="button" class="btn-link" id="verAnteriores" hidden style="margin-top:6px"></button>
         </div>
 
         <div class="two-col">
@@ -215,21 +217,42 @@ async function cargarLotesCorrida(corridaId) {
   renderChipsNuevo();
 }
 
-// Como en naranja, solo se miden tanques en las corridas en curso.
-let corridas = [];
-const opcion = (c) => `<option value="${c.id}">${escapeHtml(c.nombre)}${c.variante ? " · " + escapeHtml(c.variante) : ""}</option>`;
+// Se puede medir en cualquier corrida de la campaña. A la vista quedan las últimas (y las que sigan en curso); el resto, con «Ver corridas anteriores».
+const ULTIMAS = 4;
+let corridas = [], verAnteriores = false;
+const opcion = (c) => `<option value="${c.id}">${escapeHtml(c.nombre)}${c.variante ? " · " + escapeHtml(c.variante) : ""}${c.estado === "abierta" ? " (en curso)" : ""}</option>`;
+const aLaVista = () => corridas.filter((c, i) => i < ULTIMAS || c.estado === "abierta");
+
+function pintarSelector(elegir) {
+  const previa = String(elegir || corridaSel.value), vista = aLaVista();
+  corridaSel.innerHTML = (verAnteriores ? corridas : vista).map(opcion).join("");
+  if ([...corridaSel.options].some((o) => o.value === previa)) corridaSel.value = previa;
+  else corridaSel.value = String((vista.find((c) => c.estado === "abierta") || vista[0]).id);
+  const ocultas = corridas.length - vista.length, b = document.getElementById("verAnteriores");
+  b.hidden = !ocultas;
+  b.textContent = verAnteriores ? "Ocultar las corridas anteriores" : `Ver corridas anteriores (${ocultas})`;
+}
+
+document.getElementById("verAnteriores").addEventListener("click", () => {
+  const antes = corridaSel.value;
+  verAnteriores = !verAnteriores;
+  pintarSelector();
+  if (corridaSel.value !== antes) cargarTodo();                        // la elegida quedó oculta: pasa a otra
+});
 
 async function cargarCorridas() {
-  corridas = (await apiGet("/api/maracuya/corridas?" + Campanas.consulta("maracuya"))).corridas.filter((c) => c.estado === "abierta");
+  corridas = (await apiGet("/api/maracuya/corridas?" + Campanas.consulta("maracuya"))).corridas
+    .sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")) || b.id - a.id);    // la más reciente primero
   if (corridas.length === 0) {
-    corridaSel.innerHTML = '<option value="">No hay corridas en curso</option>';
-    lista.innerHTML = '<tr><td colspan="9" class="empty">No hay corridas en curso</td></tr>';
-    comparacionDiv.innerHTML = '<div class="panel" style="margin-top:0"><div class="empty" style="padding:20px">No hay corridas en curso.</div></div>';
+    corridaSel.innerHTML = '<option value="">No hay corridas: créelas en «Corridas»</option>';
+    lista.innerHTML = '<tr><td colspan="9" class="empty">No hay corridas</td></tr>';
+    comparacionDiv.innerHTML = '<div class="panel" style="margin-top:0"><div class="empty" style="padding:20px">No hay corridas.</div></div>';
     return;
   }
-  corridaSel.innerHTML = corridas.map(opcion).join("");
-  const pedida = new URLSearchParams(location.search).get("corrida");
-  if (pedida && [...corridaSel.options].some((o) => o.value === pedida)) corridaSel.value = pedida;
+  const pedida = Number(new URLSearchParams(location.search).get("corrida"));
+  const pedidaCorrida = corridas.find((c) => c.id === pedida);
+  if (pedidaCorrida && !aLaVista().includes(pedidaCorrida)) verAnteriores = true;   // se llegó desde una corrida oculta
+  pintarSelector(pedidaCorrida ? pedida : null);
   cargarTodo();
 }
 

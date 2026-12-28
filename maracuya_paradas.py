@@ -22,6 +22,8 @@ from sqlalchemy.exc import IntegrityError
 
 from maracuya_dashboard import nombre_de_codigo
 
+# En maracuyá los turnos se llaman 1 y 2; en la base se guardan como DÍA y NOCHE.
+TURNOS = {"DÍA": "Turno 1", "NOCHE": "Turno 2"}
 _COLS = "turno, area_proceso, tipo_parada, equipo_afectado, descripcion_falla, responsable_solucion, solucion_obs, recomendacion"
 _DURACION = "CASE WHEN {a}.hora_fin IS NULL THEN NULL ELSE ROUND(EXTRACT(EPOCH FROM ({a}.hora_fin - {a}.hora_inicio)) / 60) END"
 

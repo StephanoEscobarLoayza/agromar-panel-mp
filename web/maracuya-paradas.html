@@ -188,6 +188,7 @@
 <script>
 Campanas.rotular("maracuya", "Maracuyá");
 const TURNOS = ["DÍA", "NOCHE"];
+const NOMBRE_TURNO = { "DÍA": "Turno 1", "NOCHE": "Turno 2" };      // así los llaman en planta; se guardan como DÍA y NOCHE
 const AREAS = ["Abastecimiento", "Pulpeado", "Estandarizado", "Concentrador", "Caldero", "Envasado"];
 const TIPOS = ["Mecánico", "Eléctrico", "Operativo", "Limpieza/CIP", "Calidad", "Espera producción", "Falta material"];
 const RESPONSABLES = ["Mantenimiento", "Maquinista"];
@@ -232,7 +233,7 @@ const totalParadas = document.getElementById("totalParadas");
 
 function opciones(vals, vacio) {
   return (vacio ? `<option value="">${vacio}</option>` : "") +
-    vals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v === "DÍA" ? "Día" : v === "NOCHE" ? "Noche" : v)}</option>`).join("");
+    vals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(NOMBRE_TURNO[v] || v)}</option>`).join("");
 }
 F.turno.innerHTML = opciones(TURNOS, "Seleccionar");
 F.area.innerHTML = opciones(AREAS, "Seleccionar");
@@ -387,7 +388,7 @@ async function cargarParadas() {
       <td>${fmtHora(p.hora_inicio)}</td>
       <td>${p.hora_fin ? fmtHora(p.hora_fin) : '<span class="tag">en curso</span>'}</td>
       <td class="right num">${fmtMinutos(p.duracion_minutos)}</td>
-      <td>${escapeHtml(p.turno === "DÍA" ? "Día" : p.turno === "NOCHE" ? "Noche" : "—")}</td>
+      <td>${escapeHtml(NOMBRE_TURNO[p.turno] || "—")}</td>
       <td>${escapeHtml(p.area_proceso || "—")}</td>
       <td>${escapeHtml(p.tipo_parada || "—")}</td>
       <td><div title="${escapeHtml(p.descripcion_falla || "")}">${escapeHtml(p.descripcion_falla || "—")}${p.equipo_afectado ? ` — ${escapeHtml(p.equipo_afectado)}` : ""}</div>${p.tambien_en ? `<div class="hint-line" style="margin-top:3px">También en: ${escapeHtml(p.tambien_en)}</div>` : ""}</td>
@@ -406,7 +407,7 @@ function filaEdicion(p) {
   const sel = (id, vals, val, vacio) =>
     `<select class="ed-${id}" style="width:100%">` +
     (vacio ? `<option value=""${val ? "" : " selected"}>${vacio}</option>` : "") +
-    vals.map(v => `<option value="${escapeHtml(v)}"${v === val ? " selected" : ""}>${escapeHtml(v === "DÍA" ? "Día" : v === "NOCHE" ? "Noche" : v)}</option>`).join("") +
+    vals.map(v => `<option value="${escapeHtml(v)}"${v === val ? " selected" : ""}>${escapeHtml(NOMBRE_TURNO[v] || v)}</option>`).join("") +
     `</select>`;
   const inp = (id, val, tipo) => `<input type="${tipo || "text"}" class="ed-${id}" value="${escapeHtml(val || "")}" style="width:100%">`;
   const ta = (id, val) => `<textarea class="ed-${id}" rows="3" style="width:100%">${escapeHtml(val || "")}</textarea>`;

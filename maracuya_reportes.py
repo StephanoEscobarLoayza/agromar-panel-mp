@@ -587,12 +587,13 @@ def generar_trazabilidad_xlsx(corrida: dict, lotes: list, tambores: list, medici
         wm.freeze_panes = "A4"
 
     if paradas:
+        from maracuya_paradas import TURNOS
         wp = wb.create_sheet("Paradas")
         wp["A1"] = f"Paradas de {nombre}"
         wp["A1"].font = Font(bold=True, size=13, color="123524")
         _cabecera(wp, 3, ["Inicio", "Fin", "Duración (min)", "Turno", "Área", "Tipo", "Equipo", "Falla", "Responsable", "Solución", "Recomendación"])
         for i, p in enumerate(sorted(paradas, key=lambda p: p.get("hora_inicio") or datetime.min), 4):
-            valores = [p.get("hora_inicio"), p.get("hora_fin") or "En curso", p.get("duracion_minutos"), p.get("turno"), p.get("area_proceso"),
+            valores = [p.get("hora_inicio"), p.get("hora_fin") or "En curso", p.get("duracion_minutos"), TURNOS.get(p.get("turno")) or p.get("turno"), p.get("area_proceso"),
                        p.get("tipo_parada"), p.get("equipo_afectado"), p.get("descripcion_falla"), p.get("responsable_solucion"),
                        p.get("solucion_obs"), p.get("recomendacion")]
             for j, v in enumerate(valores, 1):
