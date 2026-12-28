@@ -323,7 +323,8 @@ def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, parada
 
 
 def completar_periodo(conn, d: dict) -> dict:
-    """Agrega a cada corrida del período su jugo (`jugo`) y sus productos de salida (`productos`), que el panel de Dashboards no trae."""
+    """Agrega a cada corrida su jugo (`jugo`), el Brix promedio de sus tanques (`brix_tanques`) y sus productos de salida (`productos`).
+    Lo usan el PDF del período y Trazabilidad."""
     from sqlalchemy import text
     import maracuya_productos as prod
     ids = [c["id"] for c in d["corridas"]]
@@ -341,7 +342,10 @@ def completar_periodo(conn, d: dict) -> dict:
     tanques = por_corrida("SELECT corrida_id, litros, brix_final FROM my_mediciones_tanque WHERE corrida_id = ANY(:ids)")
     productos = prod.por_corridas(conn, ids)
     for c in d["corridas"]:
-        c["jugo"] = jugo_simple((fichas.get(c["id"]) or [{}])[0], lotes.get(c["id"], []), tanques.get(c["id"], []))
+        ficha = (fichas.get(c["id"]) or [{}])[0]
+        brix = brix_promedio_tanques(tanques.get(c["id"], []))[0]
+        c["brix_tanques"] = round(brix, 2) if brix is not None else (_f(ficha.get("brix_tk")) or None)
+        c["jugo"] = jugo_simple(ficha, lotes.get(c["id"], []), tanques.get(c["id"], []))
         c["productos"] = productos.get(c["id"], [])
     return d
 

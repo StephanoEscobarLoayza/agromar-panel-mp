@@ -332,10 +332,10 @@ def traza_fruta(conn, numero: int) -> dict:
                                           "horas_pulpeado", "semilla_kg", "cascara_kg")},
             "lote": {k: d[k] for k in ("grp", "fecha_ingreso", "procedencia", "distrito", "proveedor", "lote_neto", "mallas", "lote_con_dscto", "brix_recepcion", "brix_linea", "kg_dscto")},
         })
-    import maracuya_productos
-    productos = maracuya_productos.por_corridas(conn, [c["corrida"]["id"] for c in corridas])
-    for c in corridas:
-        c["productos"] = productos.get(c["corrida"]["id"], [])          # todo lo que salió: concentrado, aromas, saldos…
+    import maracuya_reportes                                           # mismas cifras de jugo y tanques que en los PDF
+    extras = maracuya_reportes.completar_periodo(conn, {"corridas": [{"id": c["corrida"]["id"]} for c in corridas]})["corridas"]
+    for c, x in zip(corridas, extras):
+        c.update(productos=x["productos"], jugo=x["jugo"], brix_tanques=x["brix_tanques"])   # productos: concentrado, aromas, saldos…
     primero = corridas[0]["lote"]
     proveedores = sorted({(c["lote"]["proveedor"] or "").strip() for c in corridas if c["lote"]["proveedor"]})
     return {

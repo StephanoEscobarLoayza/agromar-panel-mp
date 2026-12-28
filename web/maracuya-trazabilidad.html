@@ -10,7 +10,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="style.css?v=20261228b">
-<link rel="stylesheet" href="maracuya.css?v=20261226">
+<link rel="stylesheet" href="maracuya.css?v=20261228e">
 </head>
 <body class="camp-my" data-campana="maracuya">
 
@@ -108,6 +108,8 @@ const verLote = (n) => `maracuya-trazabilidad.html?lote=${n}`;
 function panelLote(d) {
   const proveedores = d.proveedores.length ? d.proveedores.map(escapeHtml).join(" · ") : "—";
   const lugar = [...new Set([d.procedencia, d.distrito].filter(Boolean))].join(" · ") || "—";
+  // si el lote pasó por varias corridas, el Brix en línea puede ser distinto en cada una
+  const brix = (campo) => [...new Set(d.corridas.map((c) => c.lote[campo]).filter((v) => v !== null && v !== undefined).map((v) => nf(v, 2)))].join(" · ") || "—";
   return `
     <div class="panel">
       <div class="panel-head"><h3>Lote #${d.numero}${d.corridas.length > 1 ? tag(`en ${d.corridas.length} corridas`) : ""}</h3></div>
@@ -117,6 +119,8 @@ function panelLote(d) {
           <div class="lookup-row"><span>Procedencia</span><span>${escapeHtml(lugar)}</span></div>
           <div class="lookup-row"><span>Fecha de ingreso</span><span>${fecha(d.fecha_ingreso)}</span></div>
           <div class="lookup-row"><span>Peso neto</span><span>${d.kg_neto === null ? "Pendiente" : `${fmtKg(d.kg_neto)} kg`}</span></div>
+          <div class="lookup-row"><span>Brix de recepción</span><span>${brix("brix_recepcion")}</span></div>
+          <div class="lookup-row"><span>Brix en línea</span><span>${brix("brix_linea")}</span></div>
           <div class="lookup-row saldo"><span>Fruta que entró a corridas</span><span>${d.kg_usados === null ? "Pendiente" : `${fmtKg(d.kg_usados)} kg`}</span></div>
         </div>
       </div>
@@ -141,7 +145,9 @@ function panelCorrida(x) {
   const datos = [
     dato("Aportó este lote", l.lote_con_dscto === null ? "Pendiente" : `${fmtKg(l.lote_con_dscto)} kg`, l.lote_neto && l.kg_dscto ? `${fmtKg(l.lote_neto)} − ${fmtKg(l.kg_dscto)}` : ""),
     c.mp_kg && l.lote_con_dscto ? dato("Parte de la corrida", `${nf((l.lote_con_dscto / c.mp_kg) * 100, 1)} %`, `de ${fmtKg(c.mp_kg)} kg`) : "",
-    c.rendimiento ? dato("Rendimiento de la corrida", pct(c.rendimiento), "") : "",
+    x.brix_tanques ? dato("Brix prom. de tanques", nf(x.brix_tanques, 2), "") : "",
+    x.jugo && x.jugo.rend ? dato("Rendimiento de jugo simple", pct(x.jugo.rend), `${fmtKg(x.jugo.litros)} L de jugo`) : "",
+    c.rendimiento ? dato("Rendimiento de PT", pct(c.rendimiento), "") : "",
   ].join("");
   const productos = salidas.length
     ? `<div class="traza-etq traza-salidas">Productos de salida</div>` + salidas.map(([nombre, tambores, kg]) =>
@@ -185,26 +191,40 @@ function vistaProducto(d) {
         </div>
       </div>
     </div>`;
+  const bx = (v) => (v === null || v === undefined ? "—" : nf(v, 2));
+  const corta = (iso) => { if (!iso) return "—"; const [, m, dia] = String(iso).slice(0, 10).split("-").map(Number); return `${String(dia).padStart(2, "0")}-${MESES_CORTOS[m - 1]}`; };
+  // bajo el peso con descuento, cuánto se le descontó (solo si hubo descuento)
+  const rebaja = (neto, con) => (neto && con && neto - con >= 1 ? `<span class="num-sub">−${nf((1 - con / neto) * 100, 0)} %</span>` : "");
+  const mayor = Math.max(0, ...d.lotes.map((l) => l.peso_con_dscto_kg || 0));
   const filas = d.lotes.map((l) => {
-    const aporte = c.mp_kg && l.peso_con_dscto_kg ? nf((l.peso_con_dscto_kg / c.mp_kg) * 100, 1) + " %" : "—";
+    const aporte = c.mp_kg && l.peso_con_dscto_kg
+      ? `<span class="dv-celda-barra"><span class="mini"><i style="width:${Math.round((l.peso_con_dscto_kg / mayor) * 100)}%"></i></span><span class="aporte-val">${nf((l.peso_con_dscto_kg / c.mp_kg) * 100, 1)} %</span></span>` : "—";
+    const lugar = [...new Set([l.procedencia, l.distrito].filter(Boolean))].join(" · ");
     const otras = (l.tambien_en || []).length ? ` <span class="pill warn" title="También figura en: ${escapeHtml(l.tambien_en.map((t) => t.nombre || t.hoja).join(", "))}">+${l.tambien_en.length}</span>` : "";
     return `
       <tr>
-        <td data-label="Lote" class="strong"><a class="lote-link num" href="${verLote(l.lote_numero)}">${l.lote_numero}</a>${otras}</td>
-        <td data-label="Proveedor">${escapeHtml(l.proveedor || "—")}</td>
-        <td data-label="Procedencia">${escapeHtml([...new Set([l.procedencia, l.distrito].filter(Boolean))].join(" · ") || "—")}</td>
-        <td data-label="Ingreso" style="white-space:nowrap">${fecha(l.fecha_ingreso)}</td>
-        <td data-label="Peso neto (kg)" class="right num">${fmtKg(l.peso_neto_kg)}</td>
-        <td data-label="Con descuento (kg)" class="right num">${fmtKg(l.peso_con_dscto_kg)}</td>
-        <td data-label="Brix" class="right num">${l.brix_recepcion === null ? "—" : nf(l.brix_recepcion, 2)}</td>
-        <td data-label="Aporte" class="right num">${aporte}</td>
+        <td data-label="Lote" class="c-lote strong num"><a class="lote-link" href="${verLote(l.lote_numero)}">${l.lote_numero}</a>${otras}</td>
+        <td data-label="Proveedor" class="c-prov"><span class="prov-nombre">${escapeHtml(l.proveedor || "—")}</span><span class="prov-lugar">${escapeHtml(lugar || "—")}</span></td>
+        <td data-label="Ingreso" class="c-fecha" title="${escapeHtml(fecha(l.fecha_ingreso))}">${corta(l.fecha_ingreso)}</td>
+        <td data-label="Peso (kg)" class="c-peso right num">${l.peso_neto_kg === null ? "pendiente" : fmtKg(l.peso_neto_kg)}</td>
+        <td data-label="Con dscto." class="c-dsc right num"><span class="celda-doble">${l.peso_con_dscto_kg === null ? "—" : fmtKg(l.peso_con_dscto_kg)}${rebaja(l.peso_neto_kg, l.peso_con_dscto_kg)}</span></td>
+        <td data-label="Brix recep." class="c-bx right num">${bx(l.brix_recepcion)}</td>
+        <td data-label="Brix línea" class="c-bl right num">${bx(l.brix_linea)}</td>
+        <td data-label="Aporte" class="c-apo right num">${aporte}</td>
       </tr>`;
   }).join("");
   const tabla = `
-    <div class="panel"><div class="table-wrap"><table class="tabla-compacta tabla-tarjetas">
-      <thead><tr><th>Lote</th><th>Proveedor</th><th>Procedencia</th><th>Ingreso</th><th class="right">Peso neto (kg)</th><th class="right">Con descuento (kg)</th><th class="right">Brix</th><th class="right">Aporte</th></tr></thead>
+    <div class="panel"><div class="table-wrap"><table class="tabla-tarjetas tabla-lotes-lista tabla-origen">
+      <thead><tr><th>Lote</th><th>Proveedor</th><th>Ingreso</th><th class="right">Peso neto (kg)</th><th class="right">Con dscto. (kg)</th><th class="right">Brix recep.</th><th class="right">Brix línea</th><th class="right">Aporte</th></tr></thead>
       <tbody>${filas}</tbody>
-      <tfoot><tr><td class="strong" colspan="4">${r.n_lotes} ${r.n_lotes === 1 ? "lote" : "lotes"} · ${r.n_proveedores} ${r.n_proveedores === 1 ? "proveedor" : "proveedores"}</td><td class="right num strong">${fmtKg(r.kg_neto)}</td><td class="right num strong">${fmtKg(r.kg_con_descuento)}</td><td class="right num strong">${r.brix_recepcion === null ? "—" : nf(r.brix_recepcion, 2)}</td><td></td></tr></tfoot>
+      <tfoot><tr>
+        <td data-label="" class="c-total strong" colspan="3">${r.n_lotes} ${r.n_lotes === 1 ? "lote" : "lotes"} · ${r.n_proveedores} ${r.n_proveedores === 1 ? "proveedor" : "proveedores"}</td>
+        <td data-label="Peso (kg)" class="c-peso right num strong">${fmtKg(r.kg_neto)}</td>
+        <td data-label="Con dscto." class="c-dsc right num strong"><span class="celda-doble">${fmtKg(r.kg_con_descuento)}${rebaja(r.kg_neto, r.kg_con_descuento)}</span></td>
+        <td data-label="Brix recep." class="c-bx right num strong">${bx(r.brix_recepcion)}</td>
+        <td data-label="Brix línea" class="c-bl right num strong">${bx(r.brix_linea)}</td>
+        <td data-label="" class="c-apo"></td>
+      </tr></tfoot>
     </table></div></div>`;
   const avisos = d.alertas.length
     ? `<div class="msg warn" style="margin-top:16px"><strong>Diferencias en la hoja de esta corrida</strong> (se muestran tal como vienen)<ul style="margin:6px 0 0 18px;padding:0">${d.alertas.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : "";

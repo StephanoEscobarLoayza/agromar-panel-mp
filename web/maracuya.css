@@ -102,6 +102,7 @@ body.camp-my .corrida-name .tag{font-size:10.5px;vertical-align:2px;margin-left:
 .traza-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .traza-cab .lote-link{font-size:13px}
 .traza-datos{display:flex;flex-wrap:wrap;gap:14px 44px;margin:14px 0;padding:14px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+@media (max-width:520px){ .traza-datos{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px} }
 .traza-etq{font-size:12px;color:var(--text-muted)}
 .traza-val{font-size:22px;font-weight:700;color:var(--text);line-height:1.4;font-variant-numeric:tabular-nums}
 .traza-sub{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
@@ -115,14 +116,67 @@ body.camp-my .corrida-name .tag{font-size:10.5px;vertical-align:2px;margin-left:
   .traza-prod .traza-sub{text-align:left}
 }
 
-/* ---------- Lotes: tabla principal (los nombres se parten en dos líneas como máximo y los números no se parten nunca) ---------- */
+/* ---------- Lotes: tabla principal (proveedor y procedencia en la misma celda; los números no se parten nunca) ---------- */
+.prov-nombre{display:block;color:var(--text);font-weight:600;font-size:13px}
+.prov-lugar{display:block;color:var(--text-muted);font-size:12px;margin-top:1px}
+.tag-espera{background:var(--warn-bg);color:var(--warn)}
+.camp-my .lotes-toolbar input{flex:1 1 200px;min-width:200px}
+.tabla-lotes-lista .c-fecha,.tabla-lotes-lista .c-corr,.tabla-lotes-lista .right{white-space:nowrap}
+.tabla-lotes-lista .c-lote{font-size:15px}
 @media (min-width:761px){
-  .tabla-lotes-lista th,.tabla-lotes-lista td{padding-left:16px;padding-right:16px}
+  .tabla-lotes-lista th,.tabla-lotes-lista td{padding-left:14px;padding-right:14px}
+  .tabla-lotes-lista td{padding-top:8px;padding-bottom:8px;vertical-align:middle}
   .tabla-lotes-lista th:first-child,.tabla-lotes-lista td:first-child{padding-left:22px}
   .tabla-lotes-lista th:last-child,.tabla-lotes-lista td:last-child{padding-right:22px}
-  .tabla-lotes-lista td:nth-child(2){min-width:200px}
-  .tabla-lotes-lista td:nth-child(3){min-width:140px}
-  .tabla-lotes-lista td.right,.tabla-lotes-lista th.right{white-space:nowrap}
+  .tabla-lotes-lista .c-prov{width:36%;min-width:200px}
+}
+@media (min-width:761px) and (max-width:1000px){
+  .tabla-lotes-lista .c-prov{width:auto;min-width:0}
+}
+@media (max-width:760px){
+  /* celular: cada lote es una ficha corta (número, fecha y corrida arriba; proveedor; peso y los dos Brix) */
+  body.camp-my table.tabla-tarjetas.tabla-lotes-lista tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"lote fecha corr" "prov prov prov" "peso bx bl";gap:6px 10px;align-items:center}
+  body.camp-my table.tabla-tarjetas.tabla-lotes-lista tbody tr td{display:block;width:auto;padding:0;margin:0;border:0;text-align:left}
+  body.camp-my table.tabla-tarjetas.tabla-lotes-lista tbody tr td::before{display:none}
+  body.camp-my table.tabla-tarjetas.tabla-lotes-lista tbody tr td[colspan]{grid-column:1/-1}
+  body.camp-my .tabla-lotes-lista td.c-lote{grid-area:lote}
+  body.camp-my .tabla-lotes-lista td.c-fecha{grid-area:fecha;font-size:13px}
+  body.camp-my .tabla-lotes-lista td.c-corr{grid-area:corr;text-align:right}
+  body.camp-my .tabla-lotes-lista td.c-prov{grid-area:prov}
+  body.camp-my .tabla-lotes-lista td.c-peso{grid-area:peso;align-self:start}
+  body.camp-my .tabla-lotes-lista td.c-bx{grid-area:bx;align-self:start}
+  body.camp-my .tabla-lotes-lista td.c-bl{grid-area:bl;align-self:start}
+  body.camp-my table.tabla-tarjetas.tabla-lotes-lista tbody tr td.c-peso::before,
+  body.camp-my table.tabla-tarjetas.tabla-lotes-lista tbody tr td.c-bx::before,
+  body.camp-my table.tabla-tarjetas.tabla-lotes-lista tbody tr td.c-bl::before{display:block;max-width:none;margin-bottom:1px}
+  .tabla-lotes-lista .celda-doble{text-align:left}
+}
+/* fruta que originó un lote (Trazabilidad): la misma tabla de Lotes, con peso con descuento y aporte */
+.tabla-origen .c-apo{white-space:nowrap}
+.tabla-origen .aporte-val{min-width:46px;text-align:right}
+.tabla-origen tfoot td{border-top:2px solid var(--border);color:var(--text)}
+@media (min-width:761px) and (max-width:1000px){     /* tablet: sin la barrita y con los títulos en dos líneas entra toda la tabla */
+  .tabla-origen .mini{display:none}
+  .tabla-origen .aporte-val{min-width:0}
+  .tabla-origen thead th.right{white-space:normal}
+  .tabla-origen thead th:nth-child(n){letter-spacing:0;font-size:10px}
+  .tabla-origen .c-prov .prov-nombre{font-size:12px}
+}
+@media (max-width:760px){
+  body.camp-my table.tabla-tarjetas.tabla-origen tbody tr,body.camp-my table.tabla-tarjetas.tabla-origen tfoot tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"lote lote fecha apo" "prov prov prov prov" "peso dsc bx bl";gap:6px 8px;align-items:center}
+  body.camp-my table.tabla-tarjetas.tabla-origen tfoot tr{grid-template-areas:"total total total total" "peso dsc bx bl"}
+  body.camp-my table.tabla-tarjetas.tabla-origen tbody td.c-dsc,body.camp-my table.tabla-tarjetas.tabla-origen tbody td.c-apo,body.camp-my table.tabla-tarjetas.tabla-origen tfoot td{display:block;width:auto;padding:0;margin:0;border:0;text-align:left}
+  body.camp-my table.tabla-tarjetas.tabla-origen td.c-dsc{grid-area:dsc;align-self:start}
+  body.camp-my table.tabla-tarjetas.tabla-origen tbody td.c-apo{grid-area:apo;text-align:right}
+  body.camp-my table.tabla-tarjetas.tabla-origen tfoot td.c-total{grid-area:total}
+  body.camp-my table.tabla-tarjetas.tabla-origen tfoot td.c-peso{grid-area:peso;align-self:start}
+  body.camp-my table.tabla-tarjetas.tabla-origen tfoot td.c-bx{grid-area:bx;align-self:start}
+  body.camp-my table.tabla-tarjetas.tabla-origen tfoot td.c-bl{grid-area:bl;align-self:start}
+  body.camp-my table.tabla-tarjetas.tabla-origen tfoot td.c-apo{display:none}
+  body.camp-my table.tabla-tarjetas.tabla-origen td::before{display:none}
+  body.camp-my table.tabla-tarjetas.tabla-origen td.c-peso::before,body.camp-my table.tabla-tarjetas.tabla-origen td.c-dsc::before,
+  body.camp-my table.tabla-tarjetas.tabla-origen td.c-bx::before,body.camp-my table.tabla-tarjetas.tabla-origen td.c-bl::before{display:block;max-width:none;margin-bottom:1px;font-size:10px}
+  .tabla-origen .mini{display:none}
 }
 .celda-doble{display:inline-block;text-align:right}
 .celda-doble .num-sub{display:block}
