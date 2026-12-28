@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261224">
-<link rel="stylesheet" href="maracuya.css?v=20261223">
+<link rel="stylesheet" href="style.css?v=20261228b">
+<link rel="stylesheet" href="maracuya.css?v=20261226">
 </head>
 <body class="camp-my" data-campana="maracuya">
 
@@ -116,8 +116,8 @@ function panelLote(d) {
           <div class="lookup-row"><span>Proveedor</span><span>${proveedores}</span></div>
           <div class="lookup-row"><span>Procedencia</span><span>${escapeHtml(lugar)}</span></div>
           <div class="lookup-row"><span>Fecha de ingreso</span><span>${fecha(d.fecha_ingreso)}</span></div>
-          <div class="lookup-row"><span>Peso neto</span><span>${fmtKg(d.kg_neto)} kg</span></div>
-          <div class="lookup-row saldo"><span>Fruta que entró a corridas</span><span class="num">${fmtKg(d.kg_usados)} kg</span></div>
+          <div class="lookup-row"><span>Peso neto</span><span>${d.kg_neto === null ? "Pendiente" : `${fmtKg(d.kg_neto)} kg`}</span></div>
+          <div class="lookup-row saldo"><span>Fruta que entró a corridas</span><span>${d.kg_usados === null ? "Pendiente" : `${fmtKg(d.kg_usados)} kg`}</span></div>
         </div>
       </div>
     </div>`;
@@ -133,26 +133,30 @@ function filaProducto(nombre, detalle, kg, etiqueta) {
 
 function panelCorrida(x) {
   const c = x.corrida, l = x.lote;
-  const aporte = c.mp_kg && l.lote_con_dscto ? ` · ${nf((l.lote_con_dscto / c.mp_kg) * 100, 1)} % de la materia prima de la corrida` : "";
-  const salidas = [];
-  if (c.pt_kg) {
-    const tam = c.tambores ? `${fmtInt(c.tambores)} tambores · ` : "";
-    salidas.push(filaProducto(NOMBRE[c.tipo_proceso] || c.tipo_proceso, `${tam}lote <a class="lote-link" href="${verPt(c.codigo_lote_pt)}">${escapeHtml(c.codigo_lote_pt)}</a> · rendimiento ${pct(c.rendimiento)}`, c.pt_kg));
-  }
-  if (c.semilla_kg) salidas.push(filaProducto("Semilla", "", c.semilla_kg, "subproducto"));
-  if (c.cascara_kg) salidas.push(filaProducto("Cáscara", "", c.cascara_kg, "subproducto"));
+  const salidas = (x.productos || []).map((p) => [p.producto, p.tambores ? `${nf(p.tambores)} ${p.tambores === 1 ? "tambor" : "tambores"}` : "", p.pt_kg]);
+  if (!salidas.length && c.pt_kg) salidas.push([NOMBRE[c.tipo_proceso] || c.tipo_proceso, c.tambores ? `${fmtInt(c.tambores)} tambores` : "", c.pt_kg]);
+  if (c.semilla_kg) salidas.push(["Semilla", "", c.semilla_kg]);
+  if (c.cascara_kg) salidas.push(["Cáscara", "", c.cascara_kg]);
+  const dato = (etq, valor, sub) => `<div><div class="traza-etq">${etq}</div><div class="traza-val">${valor}</div>${sub ? `<div class="traza-sub">${sub}</div>` : ""}</div>`;
+  const datos = [
+    dato("Aportó este lote", l.lote_con_dscto === null ? "Pendiente" : `${fmtKg(l.lote_con_dscto)} kg`, l.lote_neto && l.kg_dscto ? `${fmtKg(l.lote_neto)} − ${fmtKg(l.kg_dscto)}` : ""),
+    c.mp_kg && l.lote_con_dscto ? dato("Parte de la corrida", `${nf((l.lote_con_dscto / c.mp_kg) * 100, 1)} %`, `de ${fmtKg(c.mp_kg)} kg`) : "",
+    c.rendimiento ? dato("Rendimiento de la corrida", pct(c.rendimiento), "") : "",
+  ].join("");
   const productos = salidas.length
-    ? `<div class="prod-grupo-titulo" style="margin-top:14px">Productos de salida</div><div class="prod-lista">${salidas.join("")}</div>`
+    ? `<div class="traza-etq traza-salidas">Productos de salida</div>` + salidas.map(([nombre, tambores, kg]) =>
+        `<div class="traza-prod"><span>${escapeHtml(nombre)}</span><span class="traza-sub">${tambores}</span><b>${kg === null || kg === undefined ? "—" : `${fmtKg(kg)} kg`}</b></div>`).join("")
     : '<div class="empty" style="padding:10px 0">Todavía sin producto terminado registrado en esta corrida.</div>';
   return `
     <div class="corrida">
-      <div class="corrida-top">
+      <div class="traza-cab">
         <div>
           <div class="corrida-name" title="Hoja de origen: ${escapeHtml(c.hoja)}">${escapeHtml(c.nombre || c.hoja)}</div>
-          <div class="corrida-range">${fecha(c.fecha)} · ${escapeHtml(c.tipo_proceso)}${c.variante ? " " + escapeHtml(c.variante) : ""} · <a class="lote-link" href="${verPt(c.codigo_lote_pt)}">ver todos los lotes de esta corrida</a></div>
+          <div class="corrida-range">${fecha(c.fecha)} · ${escapeHtml(c.tipo_proceso)}${c.variante ? " " + escapeHtml(c.variante) : ""}</div>
         </div>
+        <a class="lote-link" href="${verPt(c.codigo_lote_pt)}">Ver los lotes de esta corrida</a>
       </div>
-      <div class="running-total">Este lote le dio <span class="num">${fmtKg(l.lote_con_dscto)} kg</span>${l.lote_neto && l.kg_dscto ? ` <small style="color:var(--text-muted)">(${fmtKg(l.lote_neto)} kg netos − ${fmtKg(l.kg_dscto)} kg de descuento)</small>` : ""}${aporte}</div>
+      <div class="traza-datos">${datos}</div>
       ${productos}
     </div>`;
 }

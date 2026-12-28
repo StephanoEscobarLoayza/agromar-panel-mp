@@ -125,6 +125,29 @@ class RegistroDeCorridas(unittest.TestCase):
         self.assertIn("fecha", self._error(r.validar_lote, r.LoteEntrada(lote_numero=1, peso_neto_kg=10, fecha_ingreso="ayer")))
         self.assertIn("futura", self._error(r.validar_lote, r.LoteEntrada(lote_numero=1, peso_neto_kg=10, fecha_ingreso="2099-01-01")))
 
+    def test_un_lote_que_todavia_esta_ingresando_se_guarda_sin_kg(self):
+        r = self.reg
+        l = r.validar_lote(r.LoteEntrada(lote_numero=11580, brix_recepcion=10.45))
+        self.assertEqual((l["peso_neto_kg"], l["peso_con_dscto_kg"], l["kg_dscto"], l["pct_dscto"]), (None, None, None, None))
+        self.assertIn("peso neto", self._error(r.validar_lote, r.LoteEntrada(lote_numero=1, kg_dscto=5)))
+
+    def test_avisa_de_los_lotes_sin_kg(self):
+        import maracuya_dashboard
+        self.assertIn("1 lote con peso pendiente.", maracuya_dashboard.avisos_corrida({"n_lotes": 2, "sin_kg": 1}))
+
+    def test_tambores_esperados_con_la_formula_de_planta(self):
+        import maracuya
+        self.assertEqual(maracuya.tambores_esperados("JCC", 2000 * 11 + 3000 * 12), 4.6)      # 58 000 ÷ 50 ÷ 250
+        self.assertIsNone(maracuya.tambores_esperados("JSA", 58000))
+        self.assertIsNone(maracuya.tambores_esperados("JCC", None))
+
+    def test_descuento_por_porcentaje_como_en_la_hoja(self):
+        r = self.reg
+        self.assertEqual(r.calcular_descuento(8301.8, 5), (415.09, 0.05, 7886.71))
+        self.assertEqual(r.calcular_descuento(10848.3, 12), (1301.8, 0.12, 9546.5))
+        self.assertEqual(r.calcular_descuento(500, None), (None, None, 500))
+        self.assertEqual(r.calcular_descuento(500, 0), (0.0, 0.0, 500.0))
+
     def test_texto_de_lote_se_limpia(self):
         l = self.reg.validar_lote(self.reg.LoteEntrada(lote_numero=3, peso_neto_kg=10, proveedor="  Agro   Sol  S.A.C. ", procedencia=" huaura ", distrito=""))
         self.assertEqual((l["proveedor"], l["procedencia"], l["distrito"]), ("Agro Sol S.A.C.", "HUAURA", None))

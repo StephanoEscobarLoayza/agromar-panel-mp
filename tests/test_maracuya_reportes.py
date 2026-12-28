@@ -126,6 +126,28 @@ class Reportes(unittest.TestCase):
         self.assertAlmostEqual(js["rend"], js["masa_kg"] / sin_volumen["mp_kg"])
         self.assertIn("RENDIMIENTO DE JUGO SIMPLE", texto.upper())
 
+    def test_el_titulo_de_una_seccion_no_queda_en_otra_pagina_que_su_tabla(self):
+        import pypdf
+        parada = {"hora_inicio": "2026-09-11T17:27:00", "hora_fin": "2026-09-11T17:34:00", "duracion_minutos": 7, "area_proceso": "Abastecimiento",
+                  "tipo_parada": "Operativo", "descripcion_falla": "Se presentó una parada operativa en el área de abastecimiento por atoro de la tolva. " * 2}
+        for n in range(1, 30):                                                               # con distinto largo, el corte de página cae en sitios distintos
+            pdf = rep.generar_reporte_corrida_pdf(CORRIDA, [LOTES[0]] * n, None, [parada], self.TANQUES)
+            paginas = [p.extract_text() for p in pypdf.PdfReader(BytesIO(pdf)).pages]
+            self.assertIn("Resumen", paginas[0], f"la primera página quedó solo con la cabecera con {n} lotes")
+            for titulo, columna in (("Paradas registradas", "Falla"), ("Medición de tanques", "Ratio")):
+                con_titulo = next(p for p in paginas if titulo in p)
+                self.assertIn(columna, con_titulo, f"{titulo} quedó separado de su tabla con {n} lotes")
+
+    def test_el_periodo_suma_el_jugo_y_los_productos(self):
+        corridas = [{"mp_kg": 1000.0, "neto_kg": 1100.0, "pt_kg": 100.0, "tambores": 1, "jugo": {"litros": 300.0, "masa_kg": 312.0},
+                     "productos": [{"producto": "Aroma Maracuyá", "tambores": 1.0, "pt_kg": 180.0}]},
+                    {"mp_kg": 500.0, "neto_kg": 500.0, "pt_kg": 50.0, "tambores": 1, "jugo": None, "productos": []}]
+        jugo = rep._totales_de_jugo(corridas)
+        self.assertEqual((jugo["litros"], jugo["masa_kg"]), (300.0, 312.0))
+        self.assertAlmostEqual(jugo["rend"], 0.312)                                  # solo cuenta la MP de la corrida con jugo
+        self.assertEqual(rep._productos_del_periodo(corridas), [["Aroma Maracuyá", 1.0, 180.0], ["Producto terminado", 1.0, 50.0]])
+        self.assertIsNone(rep._totales_de_jugo([corridas[1]]))
+
     def test_los_productos_registrados_salen_en_el_pdf_y_el_excel(self):
         productos = [{"producto": "Jugo Concentrado Congelado Maracuyá Convencional", "tambores": 9.0, "peso_tambor_kg": 250.0, "pt_kg": 2250.0,
                       "volumen_litros": None, "cuenta_como_pt": True, "observaciones": None},

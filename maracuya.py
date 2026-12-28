@@ -215,7 +215,8 @@ _AGREGADOS_LOTES = """
     (SELECT SUM(l.peso_neto_kg) FROM my_corrida_lotes l WHERE l.corrida_id = c.id) AS suma_neto_kg,
     (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id AND COALESCE(l.proveedor, '') = '') AS sin_proveedor,
     (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id AND COALESCE(l.procedencia, '') = '') AS sin_procedencia,
-    (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id AND l.brix_recepcion IS NULL) AS sin_brix"""
+    (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id AND l.brix_recepcion IS NULL) AS sin_brix,
+    (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id AND l.peso_neto_kg IS NULL AND l.peso_con_dscto_kg IS NULL) AS sin_kg"""
 
 _CAMPOS_CORRIDA = """c.id, c.hoja, c.fecha, c.tipo_proceso, c.variante, c.codigo_lote_pt, c.mp_kg, c.horas_pulpeado,
     c.volumen_litros, c.tambores, c.peso_tambor_kg, c.pt_kg, c.rendimiento, c.brix_tk, c.densidad, c.masa_jugo_kg,
@@ -243,7 +244,7 @@ def _lotes_de(conn, corrida_id: int) -> List[dict]:
                                 ORDER BY c2.fecha, c2.id)
                 FROM my_corrida_lotes l2 JOIN my_corridas c2 ON c2.id = l2.corrida_id
                 WHERE l2.lote_numero = l.lote_numero AND l2.corrida_id <> l.corrida_id) AS tambien_en
-        FROM my_corrida_lotes l WHERE l.corrida_id = :c ORDER BY l.orden
+        FROM my_corrida_lotes l WHERE l.corrida_id = :c ORDER BY l.lote_numero
     """), {"c": corrida_id}).fetchall()
     salida = []
     for f in filas:
@@ -270,6 +271,7 @@ def _alertas(c: dict, lotes: List[dict]) -> List[str]:
         "suma_lotes_kg": sum(lo["peso_con_dscto_kg"] for lo in lotes if lo["peso_con_dscto_kg"] is not None),
         **{f"sin_{k}": sum(1 for lo in lotes if lo.get(campo) in (None, "")) for k, campo in
            (("proveedor", "proveedor"), ("procedencia", "procedencia"), ("brix", "brix_recepcion"))},
+        "sin_kg": sum(1 for lo in lotes if lo.get("peso_neto_kg") is None and lo.get("peso_con_dscto_kg") is None),
     })
 
 
@@ -306,6 +308,12 @@ def traza_producto(conn, codigo: str) -> dict:
     }
 
 
+def _suma_o_nada(valores):
+    """La suma de los que tienen dato; None si ninguno lo tiene (el lote todavía sin kg no es «0 kg»)."""
+    con = [v for v in valores if v is not None]
+    return sum(con) if con else None
+
+
 def traza_fruta(conn, numero: int) -> dict:
     """De un lote de fruta hacia adelante: en qué corridas entró y qué producto terminado salió de cada una."""
     filas = conn.execute(text(f"""
@@ -324,6 +332,10 @@ def traza_fruta(conn, numero: int) -> dict:
                                           "horas_pulpeado", "semilla_kg", "cascara_kg")},
             "lote": {k: d[k] for k in ("grp", "fecha_ingreso", "procedencia", "distrito", "proveedor", "lote_neto", "mallas", "lote_con_dscto", "brix_recepcion", "brix_linea", "kg_dscto")},
         })
+    import maracuya_productos
+    productos = maracuya_productos.por_corridas(conn, [c["corrida"]["id"] for c in corridas])
+    for c in corridas:
+        c["productos"] = productos.get(c["corrida"]["id"], [])          # todo lo que salió: concentrado, aromas, saldos…
     primero = corridas[0]["lote"]
     proveedores = sorted({(c["lote"]["proveedor"] or "").strip() for c in corridas if c["lote"]["proveedor"]})
     return {
@@ -332,8 +344,8 @@ def traza_fruta(conn, numero: int) -> dict:
         "procedencia": primero["procedencia"],
         "distrito": primero["distrito"],
         "fecha_ingreso": primero["fecha_ingreso"],
-        "kg_neto": sum(c["lote"]["lote_neto"] for c in corridas if c["lote"]["lote_neto"] is not None),
-        "kg_usados": sum(c["lote"]["lote_con_dscto"] for c in corridas if c["lote"]["lote_con_dscto"] is not None),
+        "kg_neto": _suma_o_nada(c["lote"]["lote_neto"] for c in corridas),
+        "kg_usados": _suma_o_nada(c["lote"]["lote_con_dscto"] for c in corridas),
         "corridas": corridas,
     }
 
@@ -364,6 +376,18 @@ def _donde(alias: str, ventana) -> tuple:
     return ("WHERE " + " AND ".join(cond) if cond else ""), par
 
 
+# Tambores que deberían salir de lo medido en los tanques (fórmula de planta): litros × Brix ÷ Brix del concentrado ÷ kg por tambor.
+BRIX_CONCENTRADO = 50
+KG_TAMBOR_CONCENTRADO = 250
+
+
+def tambores_esperados(tipo: Optional[str], litros_brix) -> Optional[float]:
+    """Solo para concentrado (JCC). `litros_brix` es la suma de litros × Brix final de los tanques."""
+    if tipo != "JCC" or not litros_brix:
+        return None
+    return round(float(litros_brix) / BRIX_CONCENTRADO / KG_TAMBOR_CONCENTRADO, 1)
+
+
 def lista_corridas(conn, camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None) -> dict:
     """Las corridas (más recientes primero) y el resumen de la campaña, en una sola consulta."""
     w = _ventana(camp_desde, camp_hasta)
@@ -372,6 +396,7 @@ def lista_corridas(conn, camp_desde: Optional[str] = None, camp_hasta: Optional[
     filas = conn.execute(text(f"""
         SELECT {_CAMPOS_CORRIDA}, {_AGREGADOS_LOTES},
                (SELECT COUNT(*) FROM my_mediciones_tanque t WHERE t.corrida_id = c.id) AS n_tanques,
+               (SELECT SUM(t.litros * t.brix_final) FROM my_mediciones_tanque t WHERE t.corrida_id = c.id) AS litros_brix,
                (SELECT COUNT(*) FROM my_paradas p WHERE p.corrida_id = c.id) AS n_paradas,
                (SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (p.hora_fin - p.hora_inicio)) / 60), 0) FROM my_paradas p
                  WHERE p.corrida_id = c.id AND p.hora_fin IS NOT NULL) AS min_parado,
@@ -385,8 +410,9 @@ def lista_corridas(conn, camp_desde: Optional[str] = None, camp_hasta: Optional[
         c["productos"] = productos.get(c["id"], [])
         c.pop("lotes_distintos", None)
         c["avisos"] = avisos_corrida(c)
+        c["tambores_esperados"] = tambores_esperados(c.get("tipo_proceso"), c.pop("litros_brix", None))
         for k in ("suma_lotes_kg", "suma_neto_kg", "sin_proveedor", "sin_procedencia", "sin_brix"):
-            c.pop(k, None)
+            c.pop(k, None)                        # sin_kg se queda: la pantalla lo pregunta al finalizar
     fechas = [c["fecha"] for c in corridas]
     return {
         "resumen": {
@@ -741,8 +767,10 @@ def crear_router(engine) -> APIRouter:
     def reporte_periodo(desde: str, hasta: str, camp_desde: Optional[str] = None, camp_hasta: Optional[str] = None):
         """Resumen de producción de un rango de fechas (lo mismo que muestra Dashboards para ese período)."""
         asegurar_tablas(engine)
+        import maracuya_tanques as tq_
+        tq_.asegurar_tablas(engine)
         with engine.connect() as conn:
-            datos = dashboard(conn, desde, hasta, None, camp_desde, camp_hasta)
+            datos = rep.completar_periodo(conn, dashboard(conn, desde, hasta, None, camp_desde, camp_hasta))
         return _archivo(rep.generar_reporte_periodo_pdf(datos), f"resumen-maracuya-{desde}-a-{hasta}.pdf", "application/pdf", inline=True)
 
     @router.post("/api/maracuya/corridas/{corrida_id}/lotes")
@@ -754,6 +782,12 @@ def crear_router(engine) -> APIRouter:
     def corrida_lote_cambiar(corrida_id: int, fila_id: int, p: reg.LoteEntrada):
         asegurar_tablas(engine)
         return reg.cambiar_lote(engine, corrida_id, fila_id, p)
+
+    @router.post("/api/maracuya/corridas/{corrida_id}/descuentos")
+    def corrida_descuentos(corrida_id: int, p: reg.Descuentos):
+        """Los descuentos (%) de los lotes de la corrida, todos juntos."""
+        asegurar_tablas(engine)
+        return reg.guardar_descuentos(engine, corrida_id, p)
 
     @router.delete("/api/maracuya/corridas/{corrida_id}/lotes/{fila_id}")
     def corrida_lote_quitar(corrida_id: int, fila_id: int):

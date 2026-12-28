@@ -9,8 +9,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261224">
-<link rel="stylesheet" href="maracuya.css?v=20261223">
+<link rel="stylesheet" href="style.css?v=20261228b">
+<link rel="stylesheet" href="maracuya.css?v=20261226c">
+<style>#verTodo[hidden], #verCerradas[hidden] { display: none; }</style>
 </head>
 <body class="camp-my" data-campana="maracuya">
 
@@ -67,7 +68,7 @@
         <div id="loteInfo"></div>
 
         <div id="datosNuevo" hidden>
-          <div class="hint-line" style="margin-bottom:10px">Es un lote que todavía no figura en ninguna corrida: complete sus datos.</div>
+          <div class="hint-line" id="avisoNuevo" style="margin-bottom:10px">Lote nuevo: complete sus datos.</div>
           <div class="two-col">
             <div class="field"><label for="fFecha">Fecha de ingreso</label><input type="date" id="fFecha"></div>
             <div class="field"><label for="fProveedor">Proveedor</label><input type="text" id="fProveedor" maxlength="120" autocomplete="off" list="listaProveedores"></div>
@@ -79,35 +80,33 @@
         </div>
 
         <div id="camposPeso" hidden>
-          <div class="two-col">
+          <label class="marca-pendiente"><input type="checkbox" id="chkPendiente"> Peso pendiente (lote en proceso de ingreso)</label>
+          <div class="two-col" id="filaPeso">
             <div class="field"><label for="pNeto">Peso neto (kg)</label><input type="number" id="pNeto" min="0" step="any" inputmode="decimal"></div>
             <div class="field"><label for="pDscto">Descuento (kg, opcional)</label><input type="number" id="pDscto" min="0" step="any" inputmode="decimal"></div>
           </div>
-          <div class="hint-line" style="margin:8px 0 12px">Peso con descuento: <strong id="pCon">—</strong></div>
-          <div class="two-col">
+          <div class="hint-line" id="lineaCon" style="margin:8px 0 12px">Peso con descuento: <strong id="pCon">—</strong></div>
+          <div class="two-col" id="filaBrix">
             <div class="field"><label for="pBrixR">Brix de recepción (opcional)</label><input type="number" id="pBrixR" min="0" max="40" step="any" inputmode="decimal"></div>
             <div class="field"><label for="pBrixL">Brix de línea (opcional)</label><input type="number" id="pBrixL" min="0" max="40" step="any" inputmode="decimal"></div>
           </div>
-          <div class="field" style="margin-top:12px"><label for="pMallas">N.º de mallas (opcional)</label><input type="number" id="pMallas" min="0" step="1" inputmode="numeric"></div>
+          <div class="field" id="campoMallas" style="margin-top:12px"><label for="pMallas">N.º de mallas (opcional)</label><input type="number" id="pMallas" min="0" step="1" inputmode="numeric"></div>
         </div>
+
+        <button type="button" class="btn-link" id="verTodo" hidden style="align-self:flex-start;margin-bottom:10px">Corregir otros datos del lote</button>
 
         <div id="mensaje"></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn" id="btnGuardar" disabled style="flex:1 1 180px">Guardar lote</button>
-          <button type="button" class="btn-ghost" id="btnCancelar" style="padding:10px 22px" hidden>Cancelar</button>
+          <button type="button" class="btn-ghost" id="btnCancelar" hidden>Cancelar</button>
         </div>
       </div>
     </div>
 
     <div class="panel">
-      <div class="panel-head"><h3>Lotes de esta corrida</h3><span class="hint-line">Pesos en kg</span></div>
+      <div class="panel-head"><h3 id="titLotes">Lotes de esta corrida</h3><button type="button" class="btn-sec chico" id="btnDescuentos" hidden>Descuentos</button></div>
       <div id="resumenCorrida" class="resumen-corrida"></div>
-      <div class="table-wrap">
-        <table class="tabla-lotes-corrida">
-          <thead><tr><th>Lote</th><th class="right">Neto</th><th class="right">Dscto.</th><th class="right">Con dscto.</th><th class="right">Brix</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
-          <tbody id="recientes"><tr><td colspan="6" class="empty">Elija una corrida</td></tr></tbody>
-        </table>
-      </div>
+      <div id="recientes" class="lista-lotes"><div class="empty">Elija una corrida</div></div>
     </div>
   </section>
 
@@ -146,7 +145,9 @@
 Campanas.rotular("maracuya", "Maracuyá");
 const $ = (id) => document.getElementById(id);
 const corridaSel = $("corrida"), loteInput = $("lote"), recientes = $("recientes");
-let corridas = [], actual = null, ficha = null, editando = null, pedido = 0;
+let corridas = [], actual = null, ficha = null, editando = null, pedido = 0, verTodos = false, modoDscto = false;
+let pesoHoja = null;          // { total, usado } del lote en la hoja de recepción, para proponer el peso
+const CAMPOS_LOTE = ["fFecha", "fProveedor", "fProcedencia", "fDistrito", "pNeto", "pDscto", "pBrixR", "pBrixL", "pMallas"];
 
 const fechaCorta = (iso) => { if (!iso) return "—"; const [a, m, d] = String(iso).slice(0, 10).split("-").map(Number); return `${String(d).padStart(2, "0")} ${MESES_CORTOS[m - 1]} ${a}`; };
 const num = (id) => { const v = $(id).value.trim().replace(",", "."); return v === "" ? null : Number(v); };
@@ -157,35 +158,45 @@ const poner = (id, x) => { $(id).value = x === null || x === undefined ? "" : St
 
 // ---------- corridas y lotes de la corrida elegida
 // Como en naranja, el selector ofrece las corridas en curso, solo con su nombre. Las cerradas (para corregir algo) se piden aparte.
+// Sin ninguna en curso quedan a la vista las últimas, para que la lista no crezca toda la campaña.
+const ULTIMAS = 5;
 let verCerradas = false;
 const opcion = (c) => `<option value="${c.id}">${escapeHtml(c.nombre)}${c.variante ? " · " + escapeHtml(c.variante) : ""}</option>`;
-function pintarSelector(elegir) {
+const grupos = () => {
   const abiertas = corridas.filter((c) => c.estado === "abierta"), cerradas = corridas.filter((c) => c.estado !== "abierta");
-  const conCerradas = verCerradas || !abiertas.length;               // sin corridas en curso solo hay cerradas que mostrar
+  return { abiertas, cerradas, aLaVista: abiertas.length ? abiertas : cerradas.slice(0, ULTIMAS) };
+};
+function pintarSelector(elegir) {
+  const { abiertas, cerradas, aLaVista } = grupos();
   const previa = elegir || corridaSel.value;
-  corridaSel.innerHTML = !conCerradas ? abiertas.map(opcion).join("")
+  corridaSel.innerHTML = !verCerradas ? aLaVista.map(opcion).join("")
     : abiertas.length ? `<optgroup label="En curso">${abiertas.map(opcion).join("")}</optgroup><optgroup label="Cerradas">${cerradas.map(opcion).join("")}</optgroup>`
     : cerradas.map(opcion).join("");
   if (previa && [...corridaSel.options].some((o) => o.value === String(previa))) corridaSel.value = String(previa);
+  const ocultas = corridas.length - aLaVista.length;
   const b = $("verCerradas");
-  b.hidden = !abiertas.length || !cerradas.length;
-  b.textContent = verCerradas ? "Ocultar las corridas cerradas" : `Ver también las corridas cerradas (${cerradas.length})`;
+  b.hidden = !ocultas;
+  b.textContent = abiertas.length
+    ? (verCerradas ? "Ocultar las corridas cerradas" : `Ver también las corridas cerradas (${ocultas})`)
+    : (verCerradas ? "Ocultar las corridas anteriores" : `Ver corridas anteriores (${ocultas})`);
 }
 $("verCerradas").addEventListener("click", () => {
   const antes = corridaSel.value;
   verCerradas = !verCerradas;
   pintarSelector();
-  if (corridaSel.value !== antes) cargarCorrida();                   // la elegida era cerrada y se ocultó: pasa a la primera en curso
+  if (corridaSel.value !== antes) cargarCorrida();                   // la elegida quedó oculta: pasa a la primera de la lista
 });
 
 async function cargarCorridas() {
   corridas = (await apiGet("/api/maracuya/corridas?" + Campanas.consulta("maracuya"))).corridas;
   if (!corridas.length) { corridaSel.innerHTML = '<option value="">No hay corridas: créelas en «Corridas»</option>'; return; }
   const pedida = Number(new URLSearchParams(location.search).get("corrida"));
+  const conDescuentos = new URLSearchParams(location.search).has("descuentos");      // desde «Descuentos» en Corridas
   const pedidaCorrida = pedida ? corridas.find((c) => c.id === pedida) : null;
-  if (pedidaCorrida && pedidaCorrida.estado !== "abierta") verCerradas = true;        // se llegó desde una corrida cerrada: hay que poder verla
+  if (pedidaCorrida && !grupos().aLaVista.includes(pedidaCorrida)) verCerradas = true;     // se llegó desde una corrida oculta: hay que poder verla
   pintarSelector(pedidaCorrida ? pedida : null);
   await cargarCorrida();
+  if (conDescuentos && actual) { abrirDescuentos(); $("titLotes").scrollIntoView({ block: "start" }); }
   try {
     const lotes = (await apiGet("/api/maracuya/lotes")).lotes;
     const lista = (campo) => [...new Set(lotes.map((l) => l[campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")).map((v) => `<option value="${escapeHtml(v)}">`).join("");
@@ -199,7 +210,7 @@ async function cargarCorrida() {
   actual = null;
   if (!id) return;
   try { actual = await apiGet(`/api/maracuya/corridas/${id}`); }
-  catch (e) { recientes.innerHTML = `<tr><td colspan="6"><div class="msg bad">${escapeHtml(e.message)}</div></td></tr>`; return; }
+  catch (e) { recientes.innerHTML = `<div class="msg bad">${escapeHtml(e.message)}</div>`; return; }
   history.replaceState(null, "", `maracuya-registrar.html?corrida=${id}`);
   limpiar();
   pintarLotes();
@@ -207,34 +218,121 @@ async function cargarCorrida() {
 corridaSel.addEventListener("change", cargarCorrida);
 
 function pintarLotes() {
-  const c = actual.corrida, ls = actual.lotes;
-  $("resumenCorrida").innerHTML = `<div class="resumen-nombre">${escapeHtml(c.nombre)}${c.variante ? ` <span class="tag">${escapeHtml(c.variante)}</span>` : ""}</div><div class="hint-line">${escapeHtml(c.tipo_proceso)}</div>` +
-    (actual.alertas.length ? `<div class="msg warn" style="margin-top:10px"><ul style="margin:0 0 0 16px;padding:0">${actual.alertas.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : "");
-  if (!ls.length) { recientes.innerHTML = '<tr><td colspan="6" class="empty">Sin lotes todavía</td></tr>'; return; }
+  const c = actual.corrida, ls = [...actual.lotes].sort((a, b) => a.lote_numero - b.lote_numero);     // de menor a mayor
+  $("titLotes").textContent = `Lotes de ${c.nombre}${c.variante ? " · " + c.variante : ""}`;
+  const alertas = actual.alertas.filter((a) => !a.endsWith("peso pendiente."));   // esos lotes ya se marcan en la lista
+  $("resumenCorrida").hidden = !alertas.length;
+  $("resumenCorrida").innerHTML = alertas.length ? `<div class="msg warn"><ul style="margin:0 0 0 16px;padding:0">${alertas.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : "";
+  $("btnDescuentos").hidden = modoDscto || !ls.some((l) => l.peso_neto_kg !== null);
+  if (!ls.length) { recientes.innerHTML = '<div class="empty">Sin lotes todavía</div>'; return; }
+  if (modoDscto) return pintarDescuentos(ls);
   const suma = (campo) => ls.reduce((s, l) => s + (l[campo] || 0), 0);
-  const menos = (n) => (n ? `−${fmtKg(n)}` : "—");
+  const sinKg = ls.filter((l) => l.peso_neto_kg === null).length;
+  const detalle = (neto, dscto) => (dscto ? `${fmtKg(neto)} − ${fmtKg(dscto)}` : "sin descuento");
+  const icono = (accion, l, titulo, trazo) => `<button type="button" class="icono${accion === "quitar" ? " malo" : ""}" data-accion="${accion}" data-id="${l.id}" title="${titulo}" aria-label="${titulo} el lote ${l.lote_numero}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${trazo}"/></svg></button>`;
   recientes.innerHTML = ls.map((l) => `
-    <tr${editando === l.id ? ' class="editando"' : ""}>
-      <td class="strong num" title="${escapeHtml([l.proveedor, l.procedencia].filter(Boolean).join(" · "))}">${l.lote_numero}</td>
-      <td class="right num">${fmtKg(l.peso_neto_kg)}</td>
-      <td class="right num apagado">${menos(l.kg_dscto)}</td>
-      <td class="right num strong">${fmtKg(l.peso_con_dscto_kg)}</td>
-      <td class="right num">${l.brix_recepcion === null ? "—" : nf(l.brix_recepcion, 1)}</td>
-      <td class="acciones">
-        <button type="button" class="icono" data-accion="editar" data-id="${l.id}" title="Corregir" aria-label="Corregir el lote ${l.lote_numero}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.7l2.5 2.5-7.4 7.4-3.1.6.6-3.1 7.4-7.4Z"/></svg></button>
-        <button type="button" class="icono malo" data-accion="quitar" data-id="${l.id}" title="Quitar" aria-label="Quitar el lote ${l.lote_numero}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-      </td>
-    </tr>`).join("") +
-    `<tr class="total"><td>Total (${ls.length})</td><td class="right num">${fmtKg(suma("peso_neto_kg"))}</td><td class="right num apagado">${menos(suma("kg_dscto"))}</td><td class="right num">${fmtKg(suma("peso_con_dscto_kg"))}</td><td colspan="2"></td></tr>`;
+    <div class="lote-fila${editando === l.id ? " editando" : ""}">
+      <div class="lote-quien"><div class="lote-linea"><span class="lote-numero">${l.lote_numero}</span>${l.brix_recepcion === null ? "" : `<span class="lote-brix">${nf(l.brix_recepcion, 2)} °Bx</span>`}</div>
+        <div class="lote-sub lote-prov" title="${escapeHtml(l.proveedor || "")}">${escapeHtml(l.proveedor || "Sin proveedor")}</div></div>
+      <div class="lote-peso">${l.peso_neto_kg === null
+        ? `<div class="lote-pendiente">Pendiente</div><button type="button" class="lote-anotar" data-accion="peso" data-id="${l.id}">Registrar peso</button>`
+        : `<div class="lote-nombre">${fmtKg(l.peso_con_dscto_kg)} kg</div><div class="lote-sub">${detalle(l.peso_neto_kg, l.kg_dscto)}</div>`}</div>
+      <div class="lote-acciones">${icono("editar", l, "Corregir", "M10.8 2.7l2.5 2.5-7.4 7.4-3.1.6.6-3.1 7.4-7.4Z")}${icono("quitar", l, "Quitar", "M4 4l8 8M12 4l-8 8")}</div>
+    </div>`).join("") +
+    `<div class="lote-fila total">
+      <div class="lote-quien"><div class="lote-nombre">${ls.length} ${ls.length === 1 ? "lote" : "lotes"}</div>${sinKg ? `<div class="lote-sub lote-pendiente">${sinKg} ${sinKg === 1 ? "pendiente" : "pendientes"}</div>` : ""}</div>
+      <div class="lote-peso"><div class="lote-nombre">${fmtKg(suma("peso_con_dscto_kg"))} kg</div><div class="lote-sub">${detalle(suma("peso_neto_kg"), suma("kg_dscto"))}</div></div>
+      <div class="lote-acciones"></div>
+    </div>`;
 }
+
+// ---------- descuentos de todos los lotes de la corrida, de una sola vez (en porcentaje, como los da el ingeniero)
+const pctDe = (l) => (l.kg_dscto === null || !l.peso_neto_kg ? "" : String(Math.round((l.kg_dscto / l.peso_neto_kg) * 100000) / 1000));
+
+function pintarDescuentos(ls) {
+  recientes.innerHTML = ls.map((l) => `
+    <div class="lote-fila dscto" data-fila="${l.id}">
+      <div class="lote-quien"><div class="lote-numero">${l.lote_numero}</div><div class="lote-sub lote-prov" title="${escapeHtml(l.proveedor || "")}">${escapeHtml(l.proveedor || "Sin proveedor")}</div></div>
+      ${l.peso_neto_kg === null
+        ? `<div class="lote-peso"><div class="lote-pendiente">Pendiente</div></div>`
+        : `<label class="dscto-campo"><input type="number" min="0" max="100" step="any" inputmode="decimal" value="${pctDe(l)}" data-inicial="${pctDe(l)}" data-neto="${l.peso_neto_kg}" aria-label="Descuento del lote ${l.lote_numero}, en porcentaje"><span>%</span></label>
+      <div class="lote-peso"><div class="lote-nombre"></div><div class="lote-sub"></div></div>`}
+    </div>`).join("") +
+    `<div class="lote-fila dscto total">
+      <div class="lote-quien"><div class="lote-nombre">Total</div></div>
+      <div class="dscto-total"></div>
+      <div class="lote-peso"><div class="lote-nombre"></div><div class="lote-sub"></div></div>
+    </div>
+    <div class="dscto-pie">
+      <div id="msgDscto"></div>
+      <div class="dscto-botones">
+        <button type="button" class="btn" data-accion="guardar-dscto">Guardar descuentos</button>
+        <button type="button" class="btn-sec" data-accion="cancelar-dscto">Cancelar</button>
+      </div>
+    </div>`;
+  calcularDescuentos();
+}
+
+// Actualiza los kilos de cada fila y el total mientras se escribe.
+function calcularDescuentos() {
+  let neto = 0, dscto = 0;
+  recientes.querySelectorAll(".dscto-campo input").forEach((i) => {
+    const n = Number(i.dataset.neto), pct = Math.min(100, Math.max(0, Number(i.value) || 0));
+    const kg = Math.round(n * pct) / 100, celda = i.closest(".lote-fila").querySelector(".lote-peso");
+    celda.children[0].textContent = `${fmtKg(n - kg)} kg`;
+    celda.children[1].textContent = kg ? `${fmtKg(n)} − ${fmtKg(kg)}` : "sin descuento";
+    neto += n; dscto += kg;
+  });
+  const total = recientes.querySelector(".lote-fila.total");
+  total.querySelector(".dscto-total").textContent = neto ? `${nf((dscto / neto) * 100, 2)} %` : "";
+  total.querySelector(".lote-peso .lote-nombre").textContent = `${fmtKg(neto - dscto)} kg`;
+  total.querySelector(".lote-peso .lote-sub").textContent = dscto ? `${fmtKg(neto)} − ${fmtKg(dscto)}` : "sin descuento";
+}
+
+function abrirDescuentos() {
+  limpiar();
+  modoDscto = true;
+  pintarLotes();
+  const campos = [...recientes.querySelectorAll(".dscto-campo input")];
+  const primero = campos.find((i) => i.value === "") || campos[0];
+  if (primero) primero.focus({ preventScroll: true });
+}
+
+async function guardarDescuentos() {
+  const campos = [...recientes.querySelectorAll(".dscto-campo input")];
+  const cambios = campos.filter((i) => i.value.trim() !== i.dataset.inicial);
+  const mal = campos.find((i) => !i.validity.valid);
+  if (mal) { $("msgDscto").innerHTML = '<div class="msg bad">El descuento va de 0 a 100 %.</div>'; mal.focus(); return; }
+  if (!cambios.length) { modoDscto = false; pintarLotes(); return; }
+  const boton = recientes.querySelector('[data-accion="guardar-dscto"]');
+  boton.disabled = true;
+  try {
+    await apiPost(`/api/maracuya/corridas/${actual.corrida.id}/descuentos`,
+      { descuentos: cambios.map((i) => ({ id: Number(i.closest(".lote-fila").dataset.fila), pct: i.value.trim() === "" ? null : Number(i.value) })) });
+    await recargar();
+    avisar(`Descuentos guardados en ${cambios.length} ${cambios.length === 1 ? "lote" : "lotes"}.`, "ok");
+  } catch (e) { $("msgDscto").innerHTML = `<div class="msg bad">${escapeHtml(e.message)}</div>`; boton.disabled = false; }
+}
+
+$("btnDescuentos").addEventListener("click", abrirDescuentos);
+recientes.addEventListener("input", (ev) => { if (ev.target.closest(".dscto-campo")) calcularDescuentos(); });
+recientes.addEventListener("keydown", (ev) => {                       // Enter pasa al lote siguiente
+  if (ev.key !== "Enter" || !ev.target.closest(".dscto-campo")) return;
+  ev.preventDefault();
+  const campos = [...recientes.querySelectorAll(".dscto-campo input")];
+  const sig = campos[campos.indexOf(ev.target) + 1];
+  if (sig) { sig.focus(); sig.select(); } else recientes.querySelector('[data-accion="guardar-dscto"]').focus();
+});
 
 recientes.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button[data-accion]");
   if (!b) return;
+  if (b.dataset.accion === "guardar-dscto") return guardarDescuentos();
+  if (b.dataset.accion === "cancelar-dscto") { modoDscto = false; return pintarLotes(); }
   const l = actual.lotes.find((x) => x.id === Number(b.dataset.id));
   if (!l) return;
-  if (b.dataset.accion === "editar") return empezarEdicion(l);
-  if (!(await confirmar(`¿Quitar el lote ${l.lote_numero} (${fmtKg(l.peso_con_dscto_kg)} kg) de esta corrida?`))) return;
+  if (b.dataset.accion === "editar" || b.dataset.accion === "peso") return empezarEdicion(l, b.dataset.accion === "peso");
+  if (!(await confirmar(`¿Quitar el lote ${l.lote_numero}${l.peso_con_dscto_kg === null ? "" : ` (${fmtKg(l.peso_con_dscto_kg)} kg)`} de esta corrida?`))) return;
   try {
     await apiDelete(`/api/maracuya/corridas/${actual.corrida.id}/lotes/${l.id}`);
     await recargar();
@@ -250,48 +348,71 @@ async function recargar() {
 
 // ---------- formulario
 function limpiar() {
-  editando = null; ficha = null; ++pedido;
+  editando = null; ficha = null; pesoHoja = null; verTodos = false; modoDscto = false; ++pedido;
   $("titForm").textContent = "Nuevo lote";
   $("btnGuardar").textContent = "Guardar lote";
   $("btnCancelar").hidden = true;
   loteInput.value = ""; loteInput.disabled = false;
-  ["fFecha", "fProveedor", "fProcedencia", "fDistrito", "pNeto", "pDscto", "pBrixR", "pBrixL", "pMallas"].forEach((i) => { $(i).value = ""; });
+  CAMPOS_LOTE.forEach((i) => { $(i).value = ""; });
+  $("chkPendiente").checked = false;
   mensaje("");
   pintarForm();
 }
 
 function pintarForm() {
   const hay = ficha !== null || editando !== null;
+  const conocido = editando !== null || !!(ficha && ficha.existe);
+  const resumido = conocido && !verTodos;
   $("camposPeso").hidden = !hay;
-  $("datosNuevo").hidden = !(ficha && !ficha.existe) && editando === null;
+  $("datosNuevo").hidden = !hay || resumido;
+  $("avisoNuevo").hidden = conocido;
+  $("campoMallas").hidden = resumido;
+  const sinBrixR = !$("pBrixR").value, sinBrixL = !$("pBrixL").value;          // un Brix que falta sí se puede escribir
+  $("filaBrix").hidden = resumido && !sinBrixR && !sinBrixL;
+  $("pBrixR").closest(".field").hidden = resumido && !sinBrixR;
+  $("pBrixL").closest(".field").hidden = resumido && !sinBrixL;
+  $("verTodo").hidden = !resumido;
+  const nuevo = editando === null;                  // el descuento lo pone el ingeniero después: al registrar el lote no se pide
+  const pendiente = $("chkPendiente").checked;
+  $("filaPeso").hidden = pendiente;
+  $("pDscto").closest(".field").hidden = nuevo;
+  $("lineaCon").hidden = nuevo || pendiente;
+  $("filaPeso").style.gridTemplateColumns = nuevo ? "1fr" : "";
+  $("filaPeso").style.marginBottom = nuevo ? "12px" : "";
   $("btnGuardar").disabled = !hay || !actual;
   const info = $("loteInfo");
-  if (ficha && ficha.existe && editando === null) {
-    const lugar = [...new Set([ficha.procedencia, ficha.distrito].filter(Boolean))].join(" · ") || "—";
-    info.innerHTML = `<div class="lookup">
-      <div class="lookup-row"><span>Proveedor</span><span>${escapeHtml(ficha.proveedor || "—")}</span></div>
-      <div class="lookup-row"><span>Procedencia</span><span>${escapeHtml(lugar)}</span></div>
-      <div class="lookup-row"><span>Fecha de ingreso</span><span>${fechaCorta(ficha.fecha_ingreso)}</span></div>
-      ${ficha.origen === "hoja"
-        ? `<div class="lookup-row"><span>Estado en la hoja</span><span>${escapeHtml(ficha.estado || "—")}${ficha.ubicacion ? ` · ${escapeHtml(ficha.ubicacion)}` : ""}</span></div>
-           <div class="lookup-row saldo"><span>Saldo en planta</span><span class="num">${ficha.saldo_kg === null || ficha.saldo_kg === undefined ? "—" : `${fmtKg(ficha.saldo_kg)} kg`}</span></div>
-           <div class="hint-line" style="margin-top:8px">Datos tomados de la hoja de recepción. Revise el peso antes de guardar.</div>`
-        : `<div class="lookup-row saldo"><span>Ya usado en</span><span class="num">${ficha.usos} ${ficha.usos === 1 ? "corrida" : "corridas"}</span></div>`}
-    </div>`;
-  } else info.innerHTML = "";
+  if (!resumido) { info.innerHTML = ""; pintarCon(); return; }
+  const fila = (etq, valor, clase = "") => (valor ? `<div class="lookup-row${clase}"><span>${etq}</span><span>${escapeHtml(valor)}</span></div>` : "");
+  const de = editando === null ? ficha : null;                                  // datos propios de la hoja: estado y saldo
+  info.innerHTML = `<div class="lookup">
+    ${fila("Proveedor", $("fProveedor").value)}
+    ${fila("Procedencia", [...new Set([$("fProcedencia").value, $("fDistrito").value].filter(Boolean))].join(" · "))}
+    ${fila("Fecha de ingreso", $("fFecha").value ? fechaCorta($("fFecha").value) : "")}
+    ${fila("Mallas", $("pMallas").value)}
+    ${fila("Brix de recepción", $("pBrixR").value)}
+    ${fila("Brix de línea", $("pBrixL").value)}
+    ${pesoHoja ? fila("Peso total en la hoja", `${fmtKg(pesoHoja.total)} kg`) + (pesoHoja.usado ? fila("Ya registrado en corridas", `${fmtKg(pesoHoja.usado)} kg`) : "") : ""}
+    ${de && de.origen === "hoja" ? fila("Estado en la hoja", [de.estado, de.ubicacion].filter(Boolean).join(" · "))
+      + fila("Saldo en planta", de.saldo_kg === null || de.saldo_kg === undefined ? "" : `${fmtKg(de.saldo_kg)} kg`, " saldo") : ""}
+    ${de && de.origen !== "hoja" && de.usos ? fila("Ya usado en", `${de.usos} ${de.usos === 1 ? "corrida" : "corridas"}`, " saldo") : ""}
+  </div>`;
   pintarCon();
 }
+$("verTodo").addEventListener("click", () => { verTodos = true; pintarForm(); });
 
 function pintarCon() {
   const n = num("pNeto"), d = num("pDscto") || 0;
   $("pCon").textContent = n === null || Number.isNaN(n) ? "—" : `${fmtKg(Math.max(0, n - d))} kg`;
 }
 ["pNeto", "pDscto"].forEach((id) => $(id).addEventListener("input", pintarCon));
+$("chkPendiente").addEventListener("change", () => { mensaje(""); pintarForm(); if (!$("chkPendiente").checked) $("pNeto").focus(); });
 
 loteInput.addEventListener("input", () => {
   if (editando !== null) return;
   const n = Number(loteInput.value), mio = ++pedido;
-  ficha = null; mensaje("");
+  if (ficha && ficha.existe) CAMPOS_LOTE.forEach((i) => { $(i).value = ""; });     // eran del lote anterior
+  ficha = null; pesoHoja = null; verTodos = false; mensaje("");
+  $("chkPendiente").checked = false;
   pintarForm();
   if (!Number.isInteger(n) || n < 1) return;
   setTimeout(async () => {
@@ -300,24 +421,48 @@ loteInput.addEventListener("input", () => {
       const f = await apiGet(`/api/maracuya/lotes/${n}/ficha`);
       if (mio !== pedido) return;
       ficha = f;
-      if (f.existe) { poner("pBrixR", f.brix_recepcion); if (f.origen === "hoja") { poner("pNeto", f.peso_neto_kg); poner("pMallas", f.mallas); } pintarCon(); }
+      if (f.existe) {
+        poner("fFecha", f.fecha_ingreso ? String(f.fecha_ingreso).slice(0, 10) : ""); poner("fProveedor", f.proveedor); poner("fProcedencia", f.procedencia); poner("fDistrito", f.distrito);
+        poner("pBrixR", f.brix_recepcion); poner("pBrixL", f.brix_linea);
+        if (f.origen === "hoja") { poner("pNeto", f.peso_neto_kg); poner("pMallas", f.mallas); }
+        else proponerPeso(f);                                   // ya entró en otra corrida: se propone lo que queda
+      }
       pintarForm();
     } catch (e) { if (mio === pedido) mensaje(e.message); }
   }, 350);
 });
 
-function empezarEdicion(l) {
-  editando = l.id; ficha = null; ++pedido;
+// Deja escrito el peso que falta registrar del lote: el total de la hoja menos lo ya anotado en otras corridas.
+function proponerPeso(f) {
+  if (!f.peso_hoja_kg) return;
+  pesoHoja = { total: f.peso_hoja_kg, usado: f.usado_kg || 0 };
+  const resto = Math.round((pesoHoja.total - pesoHoja.usado) * 100) / 100;
+  if (resto > 0) poner("pNeto", resto);
+}
+
+async function empezarEdicion(l, registrarPeso) {
+  editando = l.id; ficha = null; pesoHoja = null; verTodos = false; ++pedido;
+  const mio = pedido;
   $("titForm").textContent = `Corregir el lote ${l.lote_numero}`;
   $("btnGuardar").textContent = "Guardar cambios";
   $("btnCancelar").hidden = false;
   poner("lote", l.lote_numero);
   poner("fFecha", l.fecha_ingreso ? String(l.fecha_ingreso).slice(0, 10) : ""); poner("fProveedor", l.proveedor); poner("fProcedencia", l.procedencia); poner("fDistrito", l.distrito);
   poner("pNeto", l.peso_neto_kg); poner("pDscto", l.kg_dscto); poner("pBrixR", l.brix_recepcion); poner("pBrixL", l.brix_linea); poner("pMallas", l.mallas);
+  const sinPeso = l.peso_neto_kg === null;
+  $("chkPendiente").checked = sinPeso && !registrarPeso;          // con el lápiz sigue pendiente mientras no se desmarque
   mensaje("");
   pintarForm();
   pintarLotes();
   $("titForm").scrollIntoView({ behavior: "smooth", block: "center" });
+  if (!sinPeso) return;
+  try {
+    const f = await apiGet(`/api/maracuya/lotes/${l.lote_numero}/ficha`);
+    if (mio !== pedido || $("pNeto").value) return;
+    proponerPeso(f);
+    pintarForm();
+    if (registrarPeso) { $("pNeto").focus({ preventScroll: true }); $("pNeto").select(); }
+  } catch (e) { /* sin el dato de la hoja, el peso se escribe a mano */ }
 }
 $("btnCancelar").addEventListener("click", () => { limpiar(); pintarLotes(); });
 
@@ -325,13 +470,15 @@ $("btnGuardar").addEventListener("click", async () => {
   mensaje("");
   const numero = Number(loteInput.value);
   if (!Number.isInteger(numero) || numero < 1) return mensaje("Escriba el número del lote.");
-  const neto = num("pNeto");
-  if (neto === null || Number.isNaN(neto) || neto <= 0) return mensaje("Escriba el peso neto del lote, en kg.");
   const actualFila = editando !== null ? actual.lotes.find((x) => x.id === editando) : null;
-  const base = ficha && ficha.existe
-    ? { fecha_ingreso: ficha.fecha_ingreso ? String(ficha.fecha_ingreso).slice(0, 10) : null, proveedor: ficha.proveedor, procedencia: ficha.procedencia, distrito: ficha.distrito, grp: ficha.grp }
-    : { fecha_ingreso: $("fFecha").value || null, proveedor: texto("fProveedor"), procedencia: texto("fProcedencia"), distrito: texto("fDistrito"), grp: actualFila ? actualFila.grp : null };
-  const cuerpo = { lote_numero: numero, ...base, peso_neto_kg: neto, mallas: num("pMallas"), kg_dscto: num("pDscto"), brix_recepcion: num("pBrixR"), brix_linea: num("pBrixL") };
+  const marcado = $("chkPendiente").checked;
+  const neto = marcado ? null : num("pNeto");
+  // un lote que ya estaba sin kg puede corregirse en otro dato y seguir pendiente
+  const sigueSinKg = !!actualFila && actualFila.peso_neto_kg === null && neto === null;
+  if (!marcado && !sigueSinKg && (neto === null || Number.isNaN(neto) || neto <= 0)) return mensaje("Escriba el peso neto del lote, en kg.");
+  const base = { fecha_ingreso: $("fFecha").value || null, proveedor: texto("fProveedor"), procedencia: texto("fProcedencia"), distrito: texto("fDistrito"),
+    grp: ficha && ficha.existe ? ficha.grp : actualFila ? actualFila.grp : null };
+  const cuerpo = { lote_numero: numero, ...base, peso_neto_kg: neto, mallas: num("pMallas"), kg_dscto: neto === null ? null : num("pDscto"), brix_recepcion: num("pBrixR"), brix_linea: num("pBrixL") };
   if (Object.values(cuerpo).some((x) => Number.isNaN(x))) return mensaje("Hay un valor que no es un número.");
   const b = $("btnGuardar");
   b.disabled = true;
@@ -340,7 +487,7 @@ $("btnGuardar").addEventListener("click", async () => {
     const era = editando !== null;
     if (era) await apiPost(`${url}/${editando}`, cuerpo); else await apiPost(url, cuerpo);
     await recargar();
-    avisar(era ? `Lote ${numero} corregido.` : `Lote ${numero} guardado en ${actual.corrida.nombre}.`, "ok");
+    avisar(era ? `Lote ${numero} corregido.` : `Lote ${numero} guardado en ${actual.corrida.nombre}${neto === null ? ", con peso pendiente" : ""}.`, "ok");
     if (!era) loteInput.focus();
   } catch (e) { mensaje(e.message); b.disabled = false; }
 });
@@ -348,7 +495,7 @@ $("btnGuardar").addEventListener("click", async () => {
 (async function () {
   pintarForm();
   try { await cargarCorridas(); }
-  catch (e) { recientes.innerHTML = `<tr><td colspan="6"><div class="msg bad">${escapeHtml(e.message)}</div></td></tr>`; }
+  catch (e) { recientes.innerHTML = `<div class="msg bad">${escapeHtml(e.message)}</div>`; }
 })();
 })();
 </script>

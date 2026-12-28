@@ -46,23 +46,73 @@ body.camp-my .corrida-name .tag{font-size:10.5px;vertical-align:2px;margin-left:
 .resumen-corrida{padding:14px 20px 4px}
 .resumen-nombre{font-size:15px;font-weight:600;color:var(--text)}
 .resumen-nombre .tag{font-size:10.5px;font-weight:600;margin-left:6px;vertical-align:2px;padding:2px 8px;border-radius:99px;background:var(--camp-tint);color:var(--camp-text)}
-.tabla-lotes-corrida th,.tabla-lotes-corrida td{padding:8px 8px;white-space:nowrap}
-.tabla-lotes-corrida th:first-child,.tabla-lotes-corrida td:first-child{padding-left:20px}
-.tabla-lotes-corrida th:last-child,.tabla-lotes-corrida td:last-child{padding-right:12px}
-.tabla-lotes-corrida td.apagado{color:var(--text-muted)}
-.tabla-lotes-corrida td.acciones{text-align:right}
-.tabla-lotes-corrida .icono{display:inline-grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--text-muted);cursor:pointer;transition:background .15s,color .15s}
-.tabla-lotes-corrida .icono svg{width:15px;height:15px}
-.tabla-lotes-corrida .icono:hover{background:var(--surface-2);color:var(--text)}
-.tabla-lotes-corrida .icono.malo:hover{background:var(--bad-bg);color:var(--bad)}
-.tabla-lotes-corrida .icono:focus-visible{outline:2px solid var(--camp-deep);outline-offset:1px}
-.tabla-lotes-corrida tbody tr.editando td{background:var(--camp-tint)}
-.tabla-lotes-corrida tbody tr.total td{border-top:2px solid var(--border);border-bottom:0;background:var(--row-alt);font-weight:600;color:var(--text)}
-@media (max-width:480px){          /* en el celular cabe todo sin deslizar: el descuento se deduce de neto y «con dscto.» */
-  .tabla-lotes-corrida th:nth-child(3),.tabla-lotes-corrida td:nth-child(3){display:none}
-  .tabla-lotes-corrida th,.tabla-lotes-corrida td{padding-left:6px;padding-right:6px}
-  .tabla-lotes-corrida th:first-child,.tabla-lotes-corrida td:first-child{padding-left:14px}
-  .tabla-lotes-corrida th:last-child,.tabla-lotes-corrida td:last-child{padding-right:8px}
+.btn-sec.chico{padding:7px 14px;font-size:12.5px}
+.btn-sec[hidden]{display:none}
+.lote-fila.dscto{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"quien campo peso";column-gap:12px;padding-right:20px}
+.lote-fila.dscto .lote-peso{min-width:104px}
+.dscto-campo,.dscto-total{grid-area:campo;display:flex;align-items:center;gap:5px;font-size:13px;color:var(--text-muted)}
+.dscto-total{justify-content:flex-end;padding-right:16px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.lista-lotes .dscto-campo input{width:68px;height:36px;padding:0 8px;text-align:right;font-family:inherit;font-size:14px;font-variant-numeric:tabular-nums;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);-moz-appearance:textfield;appearance:textfield}
+.lista-lotes .dscto-campo input::-webkit-inner-spin-button,.lista-lotes .dscto-campo input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.lista-lotes .dscto-campo input:focus{outline:2px solid var(--camp-deep);outline-offset:0;border-color:transparent}
+.dscto-pie{padding:14px 20px 16px}
+.dscto-botones{display:flex;gap:10px;flex-wrap:wrap}
+.dscto-botones .btn{flex:1 1 180px}
+@media (max-width:480px){ .lote-fila.dscto{column-gap:8px;padding-right:12px} .lote-fila.dscto .lote-peso{min-width:84px} .lista-lotes .dscto-campo input{width:56px} }
+.btn-sec,#btnCancelar{background:var(--surface);color:var(--text-2);border:1px solid var(--border);border-radius:9px;padding:12px 24px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:border-color .15s,color .15s}
+.btn-sec:hover,#btnCancelar:hover{border-color:var(--camp-deep);color:var(--text)}
+.btn-sec:focus-visible,#btnCancelar:focus-visible{outline:2px solid var(--camp-deep);outline-offset:1px}
+.marca-pendiente{display:flex;align-items:center;gap:9px;margin-bottom:12px;font-size:13.5px;color:var(--text);cursor:pointer}
+.marca-pendiente input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--camp-deep);cursor:pointer}
+#filaPeso[hidden]{display:none}
+.lista-lotes .lote-pendiente{font-size:13px;font-weight:700;color:var(--camp-text);line-height:1.5}
+.lista-lotes .lote-anotar{border:0;background:none;padding:0;font-family:inherit;font-size:12px;font-weight:600;color:var(--text-2);text-decoration:underline;cursor:pointer}
+.lista-lotes .lote-anotar:hover{color:var(--text)}
+.lista-lotes .lote-anotar:focus-visible{outline:2px solid var(--camp-deep);outline-offset:2px}
+.lista-lotes{padding:4px 0}
+.lista-lotes .empty,.lista-lotes .msg{margin:12px 20px}
+.lote-fila{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"quien peso acciones";align-items:center;column-gap:8px;padding:11px 12px 11px 20px;border-bottom:1px solid var(--border)}
+.lote-fila.editando{background:var(--camp-tint)}
+.lote-fila.total{border-bottom:0;border-top:2px solid var(--border);margin-top:-1px;background:var(--row-alt)}
+.lote-quien{grid-area:quien;min-width:0}
+.lote-nombre{font-size:14px;font-weight:600;color:var(--text);line-height:1.4}
+.lote-sub{font-size:12px;color:var(--text-muted);line-height:1.5}
+.lote-numero{font-size:16px;font-weight:700;color:var(--text);line-height:1.35}
+.lote-prov{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lote-numero,.lote-peso,.lote-brix{font-variant-numeric:tabular-nums}
+.resumen-corrida[hidden]{display:none}
+.lote-linea{display:flex;align-items:center;gap:8px}
+.lote-brix{font-size:11.5px;font-weight:600;white-space:nowrap;padding:3px 9px;border-radius:99px;background:var(--camp-tint);color:var(--camp-text)}
+.lote-fila.editando .lote-brix{background:var(--surface)}
+.lote-peso{grid-area:peso;min-width:92px;text-align:right;white-space:nowrap}
+.lote-acciones{grid-area:acciones;display:flex;width:56px}
+.lista-lotes .icono{display:inline-grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--text-muted);cursor:pointer;transition:background .15s,color .15s}
+.lista-lotes .icono svg{width:15px;height:15px}
+.lista-lotes .icono:hover{background:var(--surface-2);color:var(--text)}
+.lista-lotes .icono.malo:hover{background:var(--bad-bg);color:var(--bad)}
+.lista-lotes .icono:focus-visible{outline:2px solid var(--camp-deep);outline-offset:1px}
+@media (max-width:480px){ .lote-fila{padding-left:14px;padding-right:8px} }
+
+/* ---------- Corridas: tambores esperados y reales ---------- */
+.tambores-cmp{display:flex;flex-wrap:wrap;gap:8px 32px;margin:10px 0;padding:10px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.tambores-cmp .traza-val{font-size:18px}
+.tambores-cmp .traza-val.corta{color:var(--bad)}
+
+/* ---------- Trazabilidad: corrida donde participó un lote ---------- */
+.traza-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.traza-cab .lote-link{font-size:13px}
+.traza-datos{display:flex;flex-wrap:wrap;gap:14px 44px;margin:14px 0;padding:14px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.traza-etq{font-size:12px;color:var(--text-muted)}
+.traza-val{font-size:22px;font-weight:700;color:var(--text);line-height:1.4;font-variant-numeric:tabular-nums}
+.traza-sub{font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.traza-salidas{margin-bottom:4px}
+.traza-prod{display:grid;grid-template-columns:minmax(0,1fr) 90px 80px;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px;color:var(--text)}
+.traza-prod:last-child{border-bottom:0;padding-bottom:0}
+.traza-prod b,.traza-prod .traza-sub{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:520px){          /* en el celular el nombre del producto usa todo el ancho */
+  .traza-prod{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
+  .traza-prod span:first-child{grid-column:1/-1}
+  .traza-prod .traza-sub{text-align:left}
 }
 
 /* ---------- Lotes: tabla principal (los nombres se parten en dos líneas como máximo y los números no se parten nunca) ---------- */

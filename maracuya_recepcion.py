@@ -11,6 +11,9 @@ Aquí solo se leen los lotes y sus saldos; el resto de la hoja no se toca. La ho
 el enlace puede ver». Se copia a la tabla `my_recepcion` (un espejo: lo que ya no está en la hoja se quita) cada 20 minutos y cuando
 se pide desde Sincronizar. Nada de esto toca las tablas de naranja ni las de las corridas.
 
+Además hay una segunda hoja, la de Brix (una fila por lote con BRIX RECEPCIÓN y BRIX PULPEADO, que es el Brix de línea). Se copia a
+`my_brix` junto con la anterior y completa los Brix que estén en blanco en los lotes de las corridas; nunca reemplaza uno ya guardado.
+
 Reglas al juntar las pestañas:
   * Los datos fijos de un lote (proveedor, procedencia, fecha, Brix, mallas, pallets y peso) salen de la primera pestaña donde aparece;
     el estado, la ubicación y las observaciones, de la más reciente. Si una pestaña posterior dice otra cosa, se avisa.
@@ -53,6 +56,16 @@ _DDL = [
         resultado  TEXT,
         error      TEXT
     )""",
+    """CREATE TABLE IF NOT EXISTS my_brix (
+        lote_numero    INTEGER PRIMARY KEY,
+        brix_recepcion NUMERIC(7,3),
+        brix_linea     NUMERIC(7,3)
+    )""",
+    """CREATE TABLE IF NOT EXISTS my_brix_config (
+        id       INTEGER PRIMARY KEY CHECK (id = 1),
+        sheet_id TEXT NOT NULL,
+        gid      TEXT
+    )""",
 ]
 _listo = False
 
@@ -65,7 +78,8 @@ def asegurar_tablas(engine) -> None:
     if _listo:
         return
     with engine.begin() as conn:
-        ya = conn.execute(text("SELECT to_regclass('public.my_recepcion') IS NOT NULL AND to_regclass('public.my_recepcion_config') IS NOT NULL")).scalar()
+        ya = conn.execute(text("SELECT to_regclass('public.my_recepcion') IS NOT NULL AND to_regclass('public.my_recepcion_config') IS NOT NULL "
+                               "AND to_regclass('public.my_brix') IS NOT NULL AND to_regclass('public.my_brix_config') IS NOT NULL")).scalar()
         if not ya:
             conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": 7461003})
             for sentencia in _DDL:
@@ -270,6 +284,65 @@ def descargar_pestanas(sheet_id: str, gid_hint: Optional[str]) -> list:
 
 
 # ---------------------------------------------------------------------------
+# hoja de Brix
+# ---------------------------------------------------------------------------
+def leer_brix(filas) -> dict:
+    """{lote: (Brix de recepción, Brix de línea)} de la hoja de Brix. Las columnas se buscan por su título; «BRIX PULPEADO» es el de línea."""
+    for i, f in enumerate(filas):
+        titulos = [c.strip().upper() for c in f]
+        linea = next((j for j, t in enumerate(titulos) if "PULPEADO" in t and "BRIX" in t), None)
+        lote = next((j for j, t in enumerate(titulos) if t.startswith("LOTE")), None)
+        if linea is None or lote is None:
+            continue
+        rec = next((j for j, t in enumerate(titulos) if "BRIX" in t and "RECEP" in t), None)
+        salida = {}
+        for r in filas[i + 1:]:
+            n = _celda(r, lote)
+            if n.isdigit():
+                salida[int(n)] = (brix(_celda(r, rec)) if rec is not None else None, brix(_celda(r, linea)))
+        return salida
+    return {}
+
+
+def guardar_enlace_brix(engine, enlace: str) -> Optional[dict]:
+    asegurar_tablas(engine)
+    sheet_id, gid = leer_enlace(enlace)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO my_brix_config (id, sheet_id, gid) VALUES (1, :s, :g) ON CONFLICT (id) DO UPDATE SET sheet_id = EXCLUDED.sheet_id, gid = EXCLUDED.gid"),
+                     {"s": sheet_id, "g": gid})
+    return sincronizar_brix(engine)
+
+
+def sincronizar_brix(engine) -> Optional[dict]:
+    """Copia la hoja de Brix y completa los Brix en blanco de los lotes de las corridas. None si no hay hoja conectada."""
+    with engine.connect() as conn:
+        cfg = conn.execute(text("SELECT sheet_id, gid FROM my_brix_config WHERE id = 1")).first()
+    if cfg is None:
+        return None
+    cuerpo = _bajar(f"https://docs.google.com/spreadsheets/d/{cfg.sheet_id}/export?format=csv&gid={cfg.gid or '0'}")
+    datos = leer_brix(list(csv.reader(io.StringIO(cuerpo))))
+    if not datos:
+        return {"lotes": 0, "completados": 0}
+    with engine.begin() as conn:
+        for n, (rec, linea) in datos.items():
+            conn.execute(text("INSERT INTO my_brix (lote_numero, brix_recepcion, brix_linea) VALUES (:n, :r, :l) "
+                              "ON CONFLICT (lote_numero) DO UPDATE SET brix_recepcion = EXCLUDED.brix_recepcion, brix_linea = EXCLUDED.brix_linea"),
+                         {"n": n, "r": rec, "l": linea})
+        completados = sum(conn.execute(text(f"UPDATE my_corrida_lotes l SET {c} = b.{c} FROM my_brix b "
+                                            f"WHERE l.lote_numero = b.lote_numero AND l.{c} IS NULL AND b.{c} IS NOT NULL")).rowcount
+                          for c in ("brix_linea", "brix_recepcion"))
+    return {"lotes": len(datos), "completados": completados}
+
+
+def brix_de(conn, numero: int) -> tuple:
+    """(Brix de recepción, Brix de línea) del lote según la hoja de Brix; (None, None) si no figura."""
+    if not conn.execute(text("SELECT to_regclass('public.my_brix') IS NOT NULL")).scalar():
+        return None, None
+    f = conn.execute(text("SELECT brix_recepcion, brix_linea FROM my_brix WHERE lote_numero = :n"), {"n": numero}).first()
+    return (None, None) if f is None else tuple(float(v) if v is not None else None for v in f)
+
+
+# ---------------------------------------------------------------------------
 # base de datos
 # ---------------------------------------------------------------------------
 def config(conn) -> Optional[dict]:
@@ -328,6 +401,10 @@ def sincronizar(engine, ya_validado: bool = True) -> dict:
         quitados = conn.execute(text("DELETE FROM my_recepcion WHERE NOT (lote_numero = ANY(:v))"), {"v": vigentes}).rowcount
     resultado = {"lotes": len(junto["lotes"]), "nuevos": len([n for n in vigentes if n not in antes]), "quitados": quitados,
                  "pestanas": len(pestanas), "avisos": junto["avisos"][:20]}
+    try:
+        resultado["brix"] = sincronizar_brix(engine)
+    except Exception:                                   # la hoja de Brix es un extra: no debe tumbar la de recepción
+        resultado["brix"] = None
     _anotar(engine, resultado, None)
     return resultado
 

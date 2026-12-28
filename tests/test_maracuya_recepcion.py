@@ -163,5 +163,13 @@ class EnElDashboard(unittest.TestCase):
         self.assertEqual(r["stock"]["kg"], 300.0)
 
 
+class HojaDeBrix(unittest.TestCase):
+    def test_el_brix_pulpeado_es_el_brix_de_linea(self):
+        filas = [["LOTE NISIRA", "PROVEEDOR", "BRIX RECEPCIÓN", "BRIX PULPEADO", "MALLAS"],
+                 ["11542", "A", "10.49", "11.7", "182"], ["11555", "B", "11.90", "", "77"], ["", "total", "", "", ""]]
+        self.assertEqual(rc.leer_brix(filas), {11542: (10.49, 11.7), 11555: (11.9, None)})
+        self.assertEqual(rc.leer_brix([["otra", "hoja"]]), {})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261224">
+<link rel="stylesheet" href="style.css?v=20261228b">
 <link rel="stylesheet" href="maracuya.css?v=20261224d">
 </head>
 <body class="camp-my" data-campana="maracuya">
@@ -280,6 +280,10 @@ function vistaLotes(d, pend) {
     el("div", { class: "dv-kpi-etq" }, "En planta hoy"),
     el("div", { class: "dv-kpi-valor" }, fmtKg(s.kg), el("small", null, "kg")),
     el("div", { class: "dv-kpi-nota" }, [`${fmtInt(s.lotes)} ${s.lotes === 1 ? "lote" : "lotes"}`, s.sin_kg ? `${fmtInt(s.sin_kg)} sin saldo en la hoja` : null].filter(Boolean).join(" · "))));
+  const tarjetaDscto = tarjeta({ etiqueta: "Descuento por fruta", valor: r.dscto_pct === null ? "—" : dec(r.dscto_pct, 2), unidad: "%", delta: ra && r.dscto_pct !== null ? delta(r.dscto_pct, ra.dscto_pct, "bajo", "pts") : null, comparado: comp });
+  if (r.dscto_kg !== null && r.dscto_kg !== undefined) tarjetaDscto.append(el("div", { class: "dv-kpi-segundo" },
+    el("div", { class: "dv-kpi-etq" }, "Kg descontados"),
+    el("div", { class: "dv-kpi-valor" }, fmtKg(r.dscto_kg), el("small", null, "kg"))));
   const kpis = el("div", { class: "dv-kpis lotes" },
     tarjeta({ etiqueta: "MP recibida", valor: fmtKg(r.kg), unidad: "kg", delta: ra ? delta(r.kg, ra.kg, "alto", "%") : null, comparado: comp,
       nota: "Peso neto de la fruta, antes del descuento", spark: sparkline(d.serie.map((b) => b.kg)) }),
@@ -287,8 +291,7 @@ function vistaLotes(d, pend) {
     tarjetaPromedio,
     tarjeta({ etiqueta: "Brix de recepción", valor: r.brix === null ? "—" : dec(r.brix, 2), unidad: "°Bx", delta: ra && r.brix !== null ? delta(r.brix, ra.brix, "alto", "pts") : null, comparado: comp,
       nota: "Promedio según los kg de cada lote" }),
-    tarjeta({ etiqueta: "Descuento por fruta", valor: r.dscto_pct === null ? "—" : dec(r.dscto_pct, 2), unidad: "%", delta: ra && r.dscto_pct !== null ? delta(r.dscto_pct, ra.dscto_pct, "bajo", "pts") : null, comparado: comp,
-      nota: "Parte del peso neto que se descuenta" }));
+    tarjetaDscto);
 
   const buckets = d.serie.map((b) => ({ clave: b.clave, hasta: b.hasta, total: b.kg, partes: [{ id: null, nombre: "MP recibida", color: "var(--forest-2)", valor: b.kg }], extra: [["Lotes", String(b.lotes)]] }));
   const tiempo = panelConTabla(

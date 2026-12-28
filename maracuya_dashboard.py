@@ -75,8 +75,11 @@ def avisos_corrida(c) -> list:
     """Diferencias de una hoja que conviene revisar. No se corrigen: se muestran tal como vienen.
 
     `c` trae el resumen de la corrida y, ya sumados, los datos de sus lotes: n_lotes, suma_lotes_kg, sin_proveedor,
-    sin_procedencia, sin_brix."""
+    sin_procedencia, sin_brix, sin_kg."""
     avisos = []
+    pendientes = c.get("sin_kg") or 0
+    if pendientes:
+        avisos.append(f"{pendientes} {'lote' if pendientes == 1 else 'lotes'} con peso pendiente.")
     suma, mp = _f(c.get("suma_lotes_kg")), _f(c.get("mp_kg"))
     if c.get("n_lotes") and mp is not None and suma is not None and abs(suma - mp) > 1:
         avisos.append(f"La suma de los lotes de la hoja ({fmt_kg(suma)} kg) no coincide con la materia prima de su resumen ({fmt_kg(mp)} kg).")
@@ -286,6 +289,7 @@ def armar_lotes(lotes, desde: date, hasta: date, limites: dict, recepcion=None, 
             "kg": round(neto, 1), "con_dscto_kg": round(con, 1), "lotes": len(sel),
             "brix": round(sum(p * b for p, b in pares) / w, 2) if w > 0 else None,
             "dscto_pct": round((1 - con / neto_desc) * 100, 2) if neto_desc > 0 and con > 0 else None,
+            "dscto_kg": round(neto_desc - con, 1) if neto_desc > 0 and con > 0 else None,
         }
 
     actual = recibidos(desde, hasta)

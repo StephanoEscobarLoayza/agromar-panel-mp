@@ -274,9 +274,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--citrus);outline-
 input[type="number"]{font-family:'IBM Plex Mono','SFMono-Regular',monospace}
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .lookup{background:var(--forest-tint);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
-.lookup-row{display:flex;justify-content:space-between;font-size:12.5px}
+.lookup-row{display:flex;justify-content:space-between;gap:14px;font-size:12.5px}
 .lookup-row span:first-child{color:var(--text-2)}
-.lookup-row span:last-child{font-weight:600}
+.lookup-row span:last-child{font-weight:600;text-align:right}
 .lookup-row.saldo span:last-child{color:var(--ok)}
 .hint-line{font-size:12.5px;color:var(--text-muted)}
 .suggested{font-size:14px}
@@ -361,6 +361,7 @@ input[type="number"]{font-family:'IBM Plex Mono','SFMono-Regular',monospace}
   .two-col{grid-template-columns:1fr}
   .wrap{padding:0 18px}
   nav.tabs{width:100%;justify-content:space-between}
+  .editar-panel .two-col + .two-col{margin-top:12px}
   nav.tabs a{padding:8px 8px;font-size:12.5px}
 }
 
@@ -377,9 +378,27 @@ input[type="number"]{font-family:'IBM Plex Mono','SFMono-Regular',monospace}
   .table-wrap.desborda::before{content:"Deslice hacia un lado para ver más columnas ›";display:block;position:sticky;left:0;width:max-content;max-width:100%;padding:8px 14px 2px;font-size:11.5px;color:var(--text-muted)}
 }
 
+/* tablet: las tablas siguen como tablas, más juntas, y la primera columna se queda al deslizar */
+@media (min-width:761px) and (max-width:1100px){
+  .table-wrap table.tabla-tarjetas th,.table-wrap table.tabla-tarjetas td{padding-left:6px;padding-right:6px}
+  .table-wrap table.tabla-tarjetas td{font-size:12.5px}
+  .table-wrap table.tabla-tarjetas th:first-child,.table-wrap table.tabla-tarjetas td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);padding-left:16px;box-shadow:1px 0 0 var(--border)}
+  .table-wrap table.tabla-tarjetas tbody tr:nth-child(even) td:first-child{background:linear-gradient(var(--row-alt),var(--row-alt)),var(--surface)}
+  .table-wrap table.tabla-tarjetas td[data-label="Proveedor"]{min-width:170px}
+  .table-wrap table.tabla-tarjetas td[data-label="Fecha"]{white-space:nowrap}
+}
+
 /* en pantallas táctiles no funciona arrastrar: se mueven con las flechas */
 @media (pointer:coarse){
   .mover-asa{display:none}
+}
+
+/* Tablet: el menú se queda a la derecha, igual en las dos campañas. La de naranja tiene un botón más, así que ahí se compacta. */
+@media (min-width:761px){ .mark-row nav.tabs{margin-left:auto} }
+@media (min-width:761px) and (max-width:960px){
+  .mark-row nav.tabs:has(> :nth-child(4)){gap:2px}
+  .mark-row nav.tabs:has(> :nth-child(4)) .nav-dropdown-btn{padding:9px 8px;gap:5px;font-size:13px}
+  .mark-row nav.tabs:has(> :nth-child(4)) .nav-icon{display:none}
 }
 
 /* Celular */
@@ -587,6 +606,24 @@ input[type="number"]{font-family:'IBM Plex Mono','SFMono-Regular',monospace}
   .dv-fila-etq{min-width:100%}
   .dv-kpi-valor{font-size:24px}
   .dv-tabla-envoltura{margin:0 -16px;padding:0 16px}
+}
+@media (max-width:560px){
+  /* el título usa todo el ancho y «Gráfico / Tabla» pasa debajo */
+  .dv .panel-head{flex-wrap:wrap;gap:10px}
+  .dv .panel-head > .dv-panel-titulo{flex:1 0 100%}
+  /* al deslizar una tabla, la primera columna se queda para saber de qué fila se trata */
+  .dv-tabla-envoltura{padding:0}
+  .dv-tabla th:first-child,.dv-tabla td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);padding-left:16px;max-width:130px;box-shadow:1px 0 0 var(--border)}
+  .dv-tabla th:last-child,.dv-tabla td:last-child{padding-right:16px}
+  .dv-tabla tbody tr:hover td:first-child{background:linear-gradient(var(--row-alt),var(--row-alt)),var(--surface)}
+  /* productos de una corrida: el nombre a todo el ancho; kilos y botones debajo */
+  .prod-fila{flex-direction:column;align-items:stretch;gap:4px;padding:10px 12px}
+  .prod-detalle{display:block;margin:2px 0 0}
+  .prod-pt .btn-link:first-of-type{margin-left:auto}
+  /* acciones de cada corrida: dos columnas parejas en vez de enlaces sueltos */
+  .corrida-acciones{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .corrida-acciones > *{justify-content:center;text-align:center;border:1px solid var(--border);border-radius:10px}
+  .corrida-acciones > :last-child:nth-child(odd){grid-column:1 / -1}
 }
 @media (prefers-reduced-motion:reduce){.dv-contenido,.dv-hb,.dv-rend-fila,.dv-col .dv-seg{transition:none}}
 

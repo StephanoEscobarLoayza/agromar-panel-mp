@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261224">
-<link rel="stylesheet" href="maracuya.css?v=20261223">
+<link rel="stylesheet" href="style.css?v=20261228b">
+<link rel="stylesheet" href="maracuya.css?v=20261226b">
 </head>
 <body class="camp-my" data-campana="maracuya">
 
@@ -240,6 +240,18 @@ function semaforo(c) {
     + `<span>${ok ? "Datos completos" : "Falta: " + faltan.join(" · ")}</span><span class="completitud-nota">· ${paradas}</span>${c.avisos.length ? `<span class="completitud-nota"${avisos}>· ${plural(c.avisos.length, "aviso de la hoja", "avisos de la hoja")}</span>` : ""}</div>`;
 }
 
+// Tambores que se esperaban (por los litros y el Brix de los tanques) junto a los que salieron.
+function tamboresDe(c) {
+  const esperados = c.tambores_esperados;
+  if (!esperados) return "";
+  const dec = (n) => Number(n).toLocaleString("es-PE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const dato = (etq, valor, clase = "") => `<div><div class="traza-etq">${etq}</div><div class="traza-val${clase}">${valor}</div></div>`;
+  const salieron = c.tambores > 0 ? Number(c.tambores) : null;
+  const dif = salieron === null ? null : Math.round((salieron - esperados) * 10) / 10;
+  return `<div class="tambores-cmp">${dato("Tambores esperados", dec(esperados))}${salieron === null ? "" :
+    dato("Salieron", fmtInt(salieron)) + dato("Diferencia", `${dif > 0 ? "+" : dif < 0 ? "−" : ""}${dec(Math.abs(dif))}`, dif <= -1 ? " corta" : "")}</div>`;
+}
+
 // Productos de salida de una corrida: lo que salió de la maracuyá (pulpa en tambores) y sus subproductos.
 // ---------- productos de la corrida (como en naranja): el principal (Jugo Concentrado Congelado Maracuyá Convencional) y «Otro» para escribir el nombre ----------
 // Cada producto lleva tambores, peso del tambor, kilos, litros y observaciones. Los que «cuentan como PT» se suman en la corrida
@@ -363,6 +375,7 @@ function tarjeta(c) {
       : `<button class="btn-link" data-accion="reabrir" data-id="${c.id}" title="Útil si faltó anotar algún lote o dato antes de cerrarla">Reabrir corrida</button>`,
     `<button class="btn-link" data-accion="editar" data-id="${c.id}">Editar</button>`,
     `<button class="btn-link" data-accion="productos" data-id="${c.id}">Productos de salida</button>`,
+    c.n_lotes ? `<a class="btn-link" href="maracuya-registrar.html?corrida=${c.id}&descuentos=1" style="text-decoration:none">Descuentos</a>` : "",
     `<a class="btn-link" href="maracuya-registrar.html?corrida=${c.id}" style="text-decoration:none">Lotes de fruta</a>`,
     `<a class="btn-link" href="/api/maracuya/corridas/${c.id}/reporte.pdf" target="_blank" rel="noopener" style="text-decoration:none"
        onclick="this.href='/api/maracuya/corridas/${c.id}/reporte.pdf?t='+Date.now()">Reporte PDF</a>`,
@@ -406,6 +419,7 @@ function tarjeta(c) {
         </div>
       </div>
       <div class="running-total">${mpOk ? `<span class="num">${fmtKg(c.mp_kg)}</span> kg procesados` : "Todavía sin materia prima registrada"}</div>
+      ${tamboresDe(c)}
       ${detalle ? `<div class="corrida-range">${detalle}</div>` : ""}
       ${semaforo(c)}
       <div class="corrida-acciones">${acciones.join("")}</div>
@@ -659,6 +673,7 @@ cont.addEventListener("click", async (ev) => {
   } else if (accion === "finalizar" && c) {
     const faltan = [];
     if (!c.n_lotes) faltan.push("no tiene lotes de fruta");
+    if (c.sin_kg) faltan.push(`tiene ${c.sin_kg === 1 ? "un lote" : `${c.sin_kg} lotes`} con peso pendiente`);
     if (!(Number(c.pt_kg) > 0)) faltan.push("no tiene producto terminado");
     const texto = faltan.length ? `La corrida ${c.nombre} ${faltan.join(", ")}. ¿Finalizarla de todos modos?` : `¿Finalizar la corrida ${c.nombre}?`;
     const horaFin = await pedirHoraFin(texto);

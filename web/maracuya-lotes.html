@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="style.css?v=20261224">
+<link rel="stylesheet" href="style.css?v=20261228b">
 <link rel="stylesheet" href="maracuya.css?v=20261223">
 </head>
 <body class="camp-my" data-campana="maracuya">
@@ -204,7 +204,7 @@ function pintar() {
       <td data-label="Proveedor">${escapeHtml(x.proveedor || "—")}</td>
       <td data-label="Procedencia">${escapeHtml([...new Set([x.procedencia, x.distrito].filter(Boolean))].join(" · ") || "—")}</td>
       <td data-label="Fecha" style="white-space:nowrap" title="${escapeHtml(fechaLarga(x.fecha_ingreso))}">${fechaCorta(x.fecha_ingreso)}</td>
-      <td data-label="Peso neto (kg)" class="right num"><span class="celda-doble">${fmtKg(x.neto_kg)}${x.ultima ? `<span class="num-sub">con dscto. ${fmtKg(x.con_dscto_kg)}</span>` : ""}</span></td>
+      <td data-label="Peso neto (kg)" class="right num"><span class="celda-doble">${x.ultima && !x.neto_kg ? "pendiente" : `${fmtKg(x.neto_kg)}${x.ultima ? `<span class="num-sub">con dscto. ${fmtKg(x.con_dscto_kg)}</span>` : ""}`}</span></td>
       <td data-label="Brix" class="right num">${brix(x.brix_recepcion)}</td>
       <td data-label="Corrida" style="white-space:nowrap">${!x.ultima ? `<span class="tag" title="Todavía no se usó en ninguna corrida">Sin corrida</span>${x.estado ? ` <small class="num-sub">${escapeHtml(x.estado.charAt(0) + x.estado.slice(1).toLowerCase())}</small>` : ""}` : `<a class="tag" href="maracuya-trazabilidad.html?q=${encodeURIComponent(x.ultima.codigo)}" title="Ver la trazabilidad de esta corrida">${escapeHtml(x.ultima.nombre || x.ultima.hoja)}</a>`}${x.corridas > 1 ? ` <span class="pill warn" style="padding:1px 7px;font-size:11px" title="Este lote se usó en ${x.corridas} corridas">+${x.corridas - 1}</span>` : ""}</td>
     </tr>`).join("");

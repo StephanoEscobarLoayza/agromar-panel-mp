@@ -38,7 +38,7 @@ class LoteEntrada(BaseModel):
     procedencia: Optional[str] = None
     distrito: Optional[str] = None
     proveedor: Optional[str] = None
-    peso_neto_kg: float
+    peso_neto_kg: Optional[float] = None      # None = el lote todavía está ingresando: los kg se anotan después
     mallas: Optional[int] = None
     kg_dscto: Optional[float] = None
     peso_con_dscto_kg: Optional[float] = None
@@ -134,11 +134,13 @@ def validar_lote(l: LoteEntrada) -> dict:
         raise HTTPException(status_code=400, detail="El número de lote no es válido.")
     neto = _num(l.peso_neto_kg, f"El peso neto del lote {l.lote_numero}", 0.01, 200000, 2)
     kg_dscto = _num(l.kg_dscto, f"El descuento del lote {l.lote_numero}", 0, 200000, 2)
+    if neto is None and (kg_dscto is not None or l.peso_con_dscto_kg is not None):
+        raise HTTPException(status_code=400, detail=f"Registre primero el peso neto del lote {l.lote_numero}.")
     if kg_dscto is not None and kg_dscto > neto:
         raise HTTPException(status_code=400, detail=f"El descuento del lote {l.lote_numero} no puede ser mayor que su peso neto.")
     con = _num(l.peso_con_dscto_kg, f"El peso con descuento del lote {l.lote_numero}", 0, 200000, 2)
     if con is None:
-        con = round(neto - (kg_dscto or 0), 2)
+        con = None if neto is None else round(neto - (kg_dscto or 0), 2)
     elif kg_dscto is None and neto >= con:
         kg_dscto = round(neto - con, 2)
     if l.mallas is not None and (l.mallas < 0 or l.mallas > 100000):
@@ -187,6 +189,8 @@ def _recalcular(conn, corrida_id: int, suma_antes: Optional[float]):
     suma = _suma_lotes(conn, corrida_id)
     if suma is not None and (mp is None or (suma_antes is not None and abs(mp - suma_antes) <= 0.5)):
         mp = round(suma, 2)
+    elif suma is None and mp is not None and suma_antes is not None and abs(mp - suma_antes) <= 0.5:
+        mp = None                                  # los lotes que la formaban quedaron sin kg
     pt = float(c.pt_kg) if c.pt_kg is not None else None
     rend = round(pt / mp, 6) if pt and mp else None
     masa = round(float(c.volumen_litros) * float(c.densidad), 2) if c.volumen_litros and c.densidad else None
@@ -328,7 +332,7 @@ def crear_corrida(engine, p: CorridaNueva) -> dict:
             while nombre_hoja(fecha, tipo, variante, j) in hojas:
                 j += 1
             hoja = nombre_hoja(fecha, tipo, variante, j)
-        mp = campos["mp_kg"] if campos["mp_kg"] is not None else (round(sum(l["peso_con_dscto_kg"] for l in lotes), 2) if lotes else None)
+        mp = campos["mp_kg"] if campos["mp_kg"] is not None else (round(sum(l["peso_con_dscto_kg"] or 0 for l in lotes), 2) or None)
         pt = campos["pt_kg"]
         valores = {**campos, "hoja": hoja, "fecha": fecha, "tipo_proceso": tipo, "variante": variante, "codigo_lote_pt": codigo, "mp_kg": mp,
                    "rendimiento": round(pt / mp, 6) if pt and mp else None,
@@ -380,7 +384,7 @@ def detalle_corrida(conn, corrida_id: int) -> dict:
     lotes = conn.execute(text("""
         SELECT id, orden, lote_numero, grp, fecha_ingreso, procedencia, distrito, proveedor, peso_neto_kg, mallas, peso_con_dscto_kg,
                brix_recepcion, brix_linea, pct_dscto, kg_dscto, precio
-        FROM my_corrida_lotes WHERE corrida_id = :i ORDER BY orden, id
+        FROM my_corrida_lotes WHERE corrida_id = :i ORDER BY lote_numero, id
     """), {"i": corrida_id}).fetchall()
     corrida = maracuya._corrida_dict(c)
     ls = [maracuya._corrida_dict(l) for l in lotes]
@@ -420,6 +424,45 @@ def cambiar_lote(engine, corrida_id: int, fila_id: int, p: LoteEntrada) -> dict:
     return {"ok": True}
 
 
+class Descuento(BaseModel):
+    id: int                                  # la fila del lote en la corrida
+    pct: Optional[float] = None              # porcentaje (5 = 5 %); None = sin descuento
+
+
+class Descuentos(BaseModel):
+    descuentos: List[Descuento]
+
+
+def calcular_descuento(neto: float, pct: Optional[float]):
+    """(kg de descuento, fracción, peso con descuento) a partir del porcentaje, como en la hoja de planta."""
+    if pct is None:
+        return None, None, round(neto, 2)
+    kg = round(neto * pct / 100, 2)
+    return kg, round(pct / 100, 6), round(neto - kg, 2)
+
+
+def guardar_descuentos(engine, corrida_id: int, p: Descuentos) -> dict:
+    """Los descuentos de varios lotes de una corrida, de una sola vez (o se guardan todos o ninguno)."""
+    if not p.descuentos or len(p.descuentos) > MAX_LOTES:
+        raise HTTPException(status_code=400, detail="No hay ningún descuento para guardar.")
+    pedidos = {d.id: _num(d.pct, "El descuento (%)", 0, 100, 4) for d in p.descuentos}
+    with engine.begin() as conn:
+        _existe(conn, corrida_id)
+        filas = {f.id: f for f in conn.execute(text("SELECT id, lote_numero, peso_neto_kg FROM my_corrida_lotes WHERE corrida_id = :c"), {"c": corrida_id})}
+        suma = _suma_lotes(conn, corrida_id)
+        for fila_id, pct in pedidos.items():
+            f = filas.get(fila_id)
+            if f is None:
+                raise HTTPException(status_code=404, detail="Uno de los lotes ya no está en la corrida. Actualice la página.")
+            if f.peso_neto_kg is None:
+                raise HTTPException(status_code=400, detail=f"El lote {f.lote_numero} tiene el peso pendiente: regístrelo antes de ponerle descuento.")
+            kg, fraccion, con = calcular_descuento(float(f.peso_neto_kg), pct)
+            conn.execute(text("UPDATE my_corrida_lotes SET kg_dscto = :k, pct_dscto = :p, peso_con_dscto_kg = :c WHERE id = :i"),
+                         {"k": kg, "p": fraccion, "c": con, "i": fila_id})
+        _recalcular(conn, corrida_id, suma)
+    return {"ok": True, "lotes": len(pedidos)}
+
+
 def quitar_lote(engine, corrida_id: int, fila_id: int) -> dict:
     with engine.begin() as conn:
         _existe(conn, corrida_id)
@@ -438,14 +481,19 @@ def ficha_lote(conn, numero: int) -> dict:
         FROM my_corrida_lotes l JOIN my_corridas c ON c.id = l.corrida_id
         WHERE l.lote_numero = :n ORDER BY c.fecha DESC, c.id DESC, l.orden DESC LIMIT 1
     """), {"n": numero}).first()
+    import maracuya_recepcion
+    brix_rec, brix_linea = maracuya_recepcion.brix_de(conn, numero)          # el Brix de línea sale de la hoja de Brix
     if f is None:
-        import maracuya_recepcion
         h = maracuya_recepcion.ficha(conn, numero)          # ¿está en la hoja de recepción de Google?
         if h is None:
             return {"existe": False, "numero": numero}
         return {"existe": True, "numero": numero, "origen": "hoja", "usos": 0, "grp": None, "distrito": None, "precio": None,
                 "fecha_ingreso": h["fecha_ingreso"], "procedencia": h["procedencia"], "proveedor": h["proveedor"],
-                "peso_neto_kg": h["peso_neto_kg"], "brix_recepcion": h["brix_recepcion"], "mallas": h["mallas"],
+                "peso_neto_kg": h["peso_neto_kg"], "brix_recepcion": h["brix_recepcion"] if h["brix_recepcion"] is not None else brix_rec, "brix_linea": brix_linea,
+                "mallas": h["mallas"], "peso_hoja_kg": h["peso_neto_kg"], "usado_kg": 0.0,
                 "estado": h["estado"], "saldo_kg": h["saldo_kg"], "ubicacion": h["ubicacion"]}
     d = maracuya._corrida_dict(f)
-    return {"existe": True, "numero": numero, **d}
+    h = maracuya_recepcion.ficha(conn, numero)          # su peso total en la hoja y cuánto ya se registró en corridas
+    usado = conn.execute(text("SELECT SUM(peso_neto_kg) FROM my_corrida_lotes WHERE lote_numero = :n"), {"n": numero}).scalar()
+    return {"existe": True, "numero": numero, **d, "brix_linea": brix_linea,
+            "peso_hoja_kg": h["peso_neto_kg"] if h else None, "usado_kg": float(usado or 0)}
