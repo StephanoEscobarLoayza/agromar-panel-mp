@@ -56,6 +56,27 @@ body.camp-my .corrida-name .tag{font-size:10.5px;vertical-align:2px;margin-left:
 .lista-lotes .dscto-campo input::-webkit-inner-spin-button,.lista-lotes .dscto-campo input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .lista-lotes .dscto-campo input:focus{outline:2px solid var(--camp-deep);outline-offset:0;border-color:transparent}
 .dscto-pie{padding:14px 20px 16px}
+/* total, rendimientos y botones: fijos abajo mientras se recorre la lista de lotes */
+.dscto-fijo{position:sticky;bottom:0;z-index:2;background:var(--surface);box-shadow:0 -6px 14px -10px rgba(27,35,29,.35)}
+.panel:has(.dscto-fijo){overflow:clip}
+@media (max-height:560px){ .dscto-fijo{position:static} }
+.dscto-rend{padding:12px 20px 0;display:grid;gap:6px}
+.dscto-rend-fila{display:grid;grid-template-columns:minmax(0,1fr) auto auto 46px;gap:8px;align-items:baseline;font-size:13px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.dscto-rend-fila .antes{color:var(--text-muted)}
+.dscto-rend-fila .antes:empty{padding:0}
+.dscto-rend-fila b{font-size:17px;color:var(--text)}
+.dscto-rend-fila .dif{text-align:right;font-size:12px;font-weight:700}
+.dscto-rend-fila .dif.sube{color:var(--ok)}
+.dscto-rend-fila .dif.baja{color:var(--bad)}
+@media (max-width:480px){
+  .dscto-rend{padding:10px 14px 0}
+  .dscto-rend-fila{grid-template-columns:auto auto 1fr;gap:1px 8px}
+  .dscto-rend-fila span:first-child{grid-column:1 / -1;font-size:12px}
+  .dscto-rend-fila .dif,.dscto-rend-fila span:empty:last-child{text-align:left}
+  .dscto-fijo .dscto-pie{padding:10px 14px 12px}
+  .dscto-fijo .dscto-botones{flex-wrap:nowrap}
+  .dscto-fijo .dscto-botones .btn{flex:1 1 auto;width:auto}
+}
 .dscto-botones{display:flex;gap:10px;flex-wrap:wrap}
 .dscto-botones .btn{flex:1 1 180px}
 @media (max-width:480px){ .lote-fila.dscto{column-gap:8px;padding-right:12px} .lote-fila.dscto .lote-peso{min-width:84px} .lista-lotes .dscto-campo input{width:56px} }

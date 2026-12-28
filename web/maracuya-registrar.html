@@ -10,7 +10,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="style.css?v=20261228b">
-<link rel="stylesheet" href="maracuya.css?v=20261226c">
+<link rel="stylesheet" href="maracuya.css?v=20261228g">
 <style>#verTodo[hidden], #verCerradas[hidden] { display: none; }</style>
 </head>
 <body class="camp-my" data-campana="maracuya">
@@ -146,6 +146,7 @@ Campanas.rotular("maracuya", "Maracuyá");
 const $ = (id) => document.getElementById(id);
 const corridaSel = $("corrida"), loteInput = $("lote"), recientes = $("recientes");
 let corridas = [], actual = null, ficha = null, editando = null, pedido = 0, verTodos = false, modoDscto = false;
+let jugo = null;              // { id, masa } del jugo de la corrida, para ver cómo cambia su rendimiento con los descuentos
 let pesoHoja = null;          // { total, usado } del lote en la hoja de recepción, para proponer el peso
 const CAMPOS_LOTE = ["fFecha", "fProveedor", "fProcedencia", "fDistrito", "pNeto", "pDscto", "pBrixR", "pBrixL", "pMallas"];
 
@@ -258,18 +259,19 @@ function pintarDescuentos(ls) {
         : `<label class="dscto-campo"><input type="number" min="0" max="100" step="any" inputmode="decimal" value="${pctDe(l)}" data-inicial="${pctDe(l)}" data-neto="${l.peso_neto_kg}" aria-label="Descuento del lote ${l.lote_numero}, en porcentaje"><span>%</span></label>
       <div class="lote-peso"><div class="lote-nombre"></div><div class="lote-sub"></div></div>`}
     </div>`).join("") +
-    `<div class="lote-fila dscto total">
+    `<div class="dscto-fijo"><div class="lote-fila dscto total">
       <div class="lote-quien"><div class="lote-nombre">Total</div></div>
       <div class="dscto-total"></div>
       <div class="lote-peso"><div class="lote-nombre"></div><div class="lote-sub"></div></div>
     </div>
+    <div class="dscto-rend" id="rendDscto" aria-live="polite" hidden></div>
     <div class="dscto-pie">
       <div id="msgDscto"></div>
       <div class="dscto-botones">
         <button type="button" class="btn" data-accion="guardar-dscto">Guardar descuentos</button>
         <button type="button" class="btn-sec" data-accion="cancelar-dscto">Cancelar</button>
       </div>
-    </div>`;
+    </div></div>`;
   calcularDescuentos();
 }
 
@@ -287,12 +289,53 @@ function calcularDescuentos() {
   total.querySelector(".dscto-total").textContent = neto ? `${nf((dscto / neto) * 100, 2)} %` : "";
   total.querySelector(".lote-peso .lote-nombre").textContent = `${fmtKg(neto - dscto)} kg`;
   total.querySelector(".lote-peso .lote-sub").textContent = dscto ? `${fmtKg(neto)} − ${fmtKg(dscto)}` : "sin descuento";
+  pintarRendimiento();
+}
+
+// Rendimiento de la corrida como está guardado y como quedaría con lo escrito.
+function pintarRendimiento() {
+  const caja = $("rendDscto");
+  const c = actual.corrida, guardada = actual.lotes.reduce((s, l) => s + (l.peso_con_dscto_kg || 0), 0);
+  let nueva = guardada;
+  recientes.querySelectorAll(".dscto-campo input").forEach((i) => {
+    if (i.value.trim() === i.dataset.inicial) return;          // lo que no se toca queda como está guardado
+    const l = actual.lotes.find((x) => x.id === Number(i.closest(".lote-fila").dataset.fila));
+    const n = Number(i.dataset.neto), pct = Math.min(100, Math.max(0, Number(i.value) || 0));
+    nueva += n - Math.round(n * pct) / 100 - (l.peso_con_dscto_kg || 0);
+  });
+  // igual que al guardar: la materia prima sigue a la suma de los lotes, salvo que se haya anotado a mano
+  const sigue = c.mp_kg === null || Math.abs(c.mp_kg - guardada) <= 0.5;
+  const antes = c.mp_kg || guardada, despues = sigue ? nueva : c.mp_kg;
+  const pct = (kg, mp) => (kg / mp) * 100;
+  const fila = (etq, kg) => {
+    if (!kg || !antes || !despues) return "";
+    const a = pct(kg, antes), d = pct(kg, despues), dif = Math.round((d - a) * 100) / 100;
+    return `<div class="dscto-rend-fila"><span>${etq}</span>${dif
+      ? `<span class="antes">${nf(a, 2)} % →</span><b>${nf(d, 2)} %</b><span class="dif ${dif > 0 ? "sube" : "baja"}">${dif > 0 ? "+" : "−"}${nf(Math.abs(dif), 2)}</span>`
+      : `<span class="antes"></span><b>${nf(a, 2)} %</b><span class="dif"></span>`}</div>`;
+  };
+  const filas = fila("Rendimiento de PT", c.pt_kg) + fila("Rendimiento de jugo simple", jugo && jugo.id === c.id ? jugo.masa : null);
+  caja.hidden = !filas;
+  caja.innerHTML = filas + (filas && !sigue ? '<div class="lote-sub">Materia prima anotada a mano</div>' : "");
+}
+
+async function traerJugo() {
+  const id = actual.corrida.id, lote = actual.lotes[0];
+  if (!lote) return;
+  try {
+    const d = await apiGet(`/api/maracuya/fruta/${lote.lote_numero}`);
+    const x = d.corridas.find((k) => k.corrida.id === id);
+    jugo = x && x.jugo ? { id, masa: x.jugo.masa_kg } : null;
+  } catch (e) { jugo = null; }                                  // sin el jugo se muestra solo el rendimiento de PT
+  if (modoDscto && actual && actual.corrida.id === id) pintarRendimiento();
 }
 
 function abrirDescuentos() {
   limpiar();
   modoDscto = true;
+  jugo = null;
   pintarLotes();
+  traerJugo();
   const campos = [...recientes.querySelectorAll(".dscto-campo input")];
   const primero = campos.find((i) => i.value === "") || campos[0];
   if (primero) primero.focus({ preventScroll: true });
