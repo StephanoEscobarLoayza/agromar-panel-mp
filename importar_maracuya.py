@@ -12,7 +12,7 @@ import os
 import re
 import sys
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import openpyxl
@@ -23,7 +23,6 @@ import maracuya
 
 MESES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
          "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
-ANIO = 2026
 TIPOS = ("jcc", "jsc", "jsa")
 
 
@@ -71,16 +70,32 @@ def clave(etiqueta) -> str:
     return re.sub(r"\s+", " ", str(etiqueta or "")).strip().lower()
 
 
-def datos_del_nombre(nombre: str):
-    """«05.1-mayo-jcc my» -> (fecha 2026-05-05, 'JCC', variante). None si no se entiende el nombre."""
+def clave_hoja(nombre) -> str:
+    """Para reconocer la misma corrida aunque la hoja venga escrita distinto: sin mayúsculas, espacios de más, ceros delante del
+    día ni el año al final."""
+    n = re.sub(r"\s*-\s*", "-", clave(nombre))
+    return re.sub(r"\s+20\d\d$", "", re.sub(r"^0+(?=\d)", "", n))
+
+
+def datos_del_nombre(nombre: str, referencia: date = None):
+    """«05.1-mayo-jcc my» -> (fecha, 'JCC', variante). None si no se entiende el nombre. El nombre no trae el año: es el más
+    reciente que no pase de `referencia` (cuándo llegó la fruta de la hoja; si no se sabe, hoy) en más de 45 días."""
     n = nombre.lower()
     m = re.match(r"\s*(\d{1,2})(?:\.\d+)?\s*-\s*([a-záéíóú]+)", n)
     t = re.search(r"\b(jcc|jsc|jsa)\b", n)
     if not m or not t or m.group(2) not in MESES:
         return None
-    try:
-        fecha = date(ANIO, MESES[m.group(2)], int(m.group(1)))
-    except ValueError:
+    referencia = referencia or date.today()
+    fecha = None
+    for anio in (referencia.year + 1, referencia.year, referencia.year - 1):
+        try:
+            posible = date(anio, MESES[m.group(2)], int(m.group(1)))
+        except ValueError:
+            continue
+        if posible <= referencia + timedelta(days=45):
+            fecha = posible
+            break
+    if fecha is None:
         return None
     variante = "ORG NP" if ("org" in n or re.search(r"\bnp\b", n)) else None
     return fecha, t.group(1).upper(), variante
@@ -89,10 +104,8 @@ def datos_del_nombre(nombre: str):
 def leer_hoja(ws):
     """Devuelve (corrida, avisos) o (None, [motivo]) si la hoja no es una corrida."""
     nombre = re.sub(r"\s+", " ", ws.title).strip()
-    dn = datos_del_nombre(nombre)
-    if dn is None:
+    if datos_del_nombre(nombre) is None:
         return None, [f"«{nombre}»: no parece una hoja de corrida (se omite)."]
-    fecha, tipo, variante = dn
     avisos = []
     hdr = next((r for r in range(1, 15) if clave(ws.cell(r, 2).value) == "proceso"), None)
     if hdr is None:
@@ -119,6 +132,8 @@ def leer_hoja(ws):
         r += 1
     if not lotes:
         return None, [f"«{nombre}»: no tiene lotes (se omite)."]
+    llegadas = sorted(l["fecha_ingreso"] for l in lotes if l["fecha_ingreso"])          # la del medio: un año mal digitado no arrastra
+    fecha, tipo, variante = datos_del_nombre(nombre, llegadas[len(llegadas) // 2] if llegadas else a_fecha(ws.cell(2, 4).value))
     res = {}
     for rr in range(r, min(ws.max_row, r + 60) + 1):
         et = clave(ws.cell(rr, 2).value)
@@ -192,11 +207,22 @@ def _crear_tambores(conn, corrida_id: int, codigo: str, desde: int, hasta: int):
 
 def cargar(conn, corridas, actualizar: bool):
     nuevas, actualizadas, saltadas, avisos = 0, 0, 0, []
-    existentes = {r.hoja: r for r in conn.execute(text("SELECT id, hoja, codigo_lote_pt, tambores FROM my_corridas"))}
-    codigos_usados = {r.codigo_lote_pt for r in existentes.values()}
+    existentes, del_dia, nombres, codigos_usados = {}, {}, set(), set()
+    for r in conn.execute(text("SELECT id, hoja, fecha, tipo_proceso, codigo_lote_pt, tambores FROM my_corridas")):
+        existentes[(clave_hoja(r.hoja), r.fecha.year)] = r
+        del_dia.setdefault((r.fecha, r.tipo_proceso), []).append(r.hoja)
+        nombres.add(r.hoja)
+        codigos_usados.add(r.codigo_lote_pt)
     for c in corridas:
-        ya = existentes.get(c["hoja"])
+        ya = existentes.get((clave_hoja(c["hoja"]), c["fecha"].year))
         if ya is None:
+            c["nueva"] = True
+            otras = del_dia.get((c["fecha"], c["tipo_proceso"]))
+            if otras:                              # mismo día y tipo con otro nombre: que la persona mire antes de cargar
+                avisos.append(f"«{c['hoja']}»: ya hay una corrida {c['tipo_proceso']} del {c['fecha']:%d/%m/%Y} («{'», «'.join(otras)}»). "
+                              "Revise que no sea la misma antes de cargar.")
+            if c["hoja"] in nombres:               # la de otro año con el mismo nombre
+                c["hoja"] = f"{c['hoja']} {c['fecha'].year}"
             # el código de lote no se reutiliza: si por casualidad ya existe (otra hoja del mismo día), se sigue numerando
             k = c["repetido"]
             while c["codigo_lote_pt"] in codigos_usados:
@@ -214,14 +240,17 @@ def cargar(conn, corridas, actualizar: bool):
             saltadas += 1
         else:
             cid = ya.id
-            campos = [k for k in _COLS_CORRIDA if k not in ("hoja", "codigo_lote_pt")]
+            # una casilla vacía en el Excel no borra lo que ya está anotado en la página
+            campos = [k for k in _COLS_CORRIDA if k not in ("hoja", "codigo_lote_pt") and c[k] is not None]
             conn.execute(text(f"UPDATE my_corridas SET {', '.join(f'{k} = :{k}' for k in campos)} WHERE id = :id"),
                          {**{k: c[k] for k in campos}, "id": cid})
             conn.execute(text("DELETE FROM my_corrida_lotes WHERE corrida_id = :c"), {"c": cid})
             _insertar_lotes(conn, cid, c["lotes"])
             n_ahora = conn.execute(text("SELECT COALESCE(MAX(numero), 0) FROM my_tambores WHERE corrida_id = :c"), {"c": cid}).scalar_one()
             n_hoja = 0 if c.get("tambores_sin_crear") else (c["tambores"] or 0)
-            if n_hoja > n_ahora:
+            if c["tambores"] is None:
+                pass                               # la hoja no dice cuántos salieron: se quedan los que había
+            elif n_hoja > n_ahora:
                 _crear_tambores(conn, cid, ya.codigo_lote_pt, n_ahora + 1, n_hoja)
             elif n_hoja < n_ahora:
                 borrados = len(conn.execute(text(

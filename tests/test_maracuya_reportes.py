@@ -94,9 +94,11 @@ class Reportes(unittest.TestCase):
                {"tanque": "TK2", "litros": 3000.0, "brix_inicial": 11.0, "brix_final": 12.0, "acidez": 3.1, "ph": 2.9, "ratio": 3.87, "lotes": [2902]}]
 
     def test_brix_promedio_de_los_tanques(self):
-        self.assertEqual(rep.brix_promedio_tanques(self.TANQUES), (11.5, False))              # (11 + 12) / 2, sin importar los litros
+        self.assertEqual(rep.brix_promedio_tanques(self.TANQUES), (11.75, True))              # (11×1000 + 12×3000) / 4000
+        sin_litros = [self.TANQUES[0], {**self.TANQUES[1], "litros": None}]
+        self.assertEqual(rep.brix_promedio_tanques(sin_litros), (11.5, False))                # si falta un dato de litros: (11 + 12) / 2
         sin_brix = [self.TANQUES[0], {**self.TANQUES[1], "brix_final": None}]
-        self.assertEqual(rep.brix_promedio_tanques(sin_brix), (11.0, False))                  # un tanque sin Brix final no entra
+        self.assertEqual(rep.brix_promedio_tanques(sin_brix), (11.0, True))                   # un tanque sin Brix final no entra
         self.assertEqual(rep.brix_promedio_tanques([]), (None, False))
 
     def test_el_pdf_y_el_excel_traen_el_brix_promedio_de_los_tanques(self):
@@ -105,11 +107,11 @@ class Reportes(unittest.TestCase):
         wb = load_workbook(BytesIO(rep.generar_trazabilidad_xlsx(CORRIDA, LOTES, self.TANQUES)))
         valores = [c.value for fila in wb["Tanques"].iter_rows() for c in fila if c.value is not None]
         self.assertIn("Brix final promedio", valores)
-        self.assertEqual(wb["Tanques"]["F11"].value, '=IFERROR(AVERAGE(F9:F10),"")')          # suma entre el número de tanques
+        self.assertIn("SUMPRODUCT(C9:C10,F9:F10)", wb["Tanques"]["F11"].value)                # contando los litros
         self.assertEqual([wb["Tanques"][r].value for r in ("F9", "F10", "E6")], [11, 12, "=F11"])
         ws = wb.worksheets[0]
         resumen = {f[1].value: f[6].value for f in ws.iter_rows(min_row=1, max_row=40) if f[1].value}
-        self.assertEqual(resumen.get("Brix Promedio TK"), 11.5)                          # el promedio de los tanques
+        self.assertEqual(resumen.get("Brix Promedio TK"), 11.75)                          # el promedio de los tanques
         self.assertEqual(resumen.get("Volumen  litros"), 2300.0)
 
     def test_el_pdf_trae_el_jugo_obtenido(self):
@@ -122,7 +124,7 @@ class Reportes(unittest.TestCase):
         texto = " ".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(pdf)).pages)
         self.assertIn("4,000 L", texto)
         js = rep.jugo_simple(sin_volumen, LOTES, self.TANQUES)
-        self.assertEqual(js["brix"], 11.5)
+        self.assertEqual(js["brix"], 11.75)
         self.assertAlmostEqual(js["masa_kg"], 4000.0 * js["densidad"])
         self.assertAlmostEqual(js["rend"], js["masa_kg"] / sin_volumen["mp_kg"])
         self.assertIn("RENDIMIENTO DE JUGO SIMPLE", texto.upper())

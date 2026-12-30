@@ -10,7 +10,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="style.css?v=20261228b">
-<link rel="stylesheet" href="maracuya.css?v=20261223">
+<link rel="stylesheet" href="maracuya.css?v=20261230e">
 </head>
 <body class="camp-my" data-campana="maracuya">
 
@@ -55,36 +55,47 @@
   </div>
 
   <div class="panel" style="margin-top:18px">
-    <div class="panel-head"><h3>Hoja de recepción de maracuyá</h3></div>
+    <div class="panel-head"><h3>Hoja de recepción de maracuyá</h3><span class="rec-pastilla" id="recPastilla" hidden>Conectada</span></div>
     <div class="form-body">
-      <p class="hint-line" style="margin-top:0">Los lotes de fruta se leen de la hoja de Google Sheets donde se registra la recepción. Pegue el enlace de la hoja y el panel la revisa solo cada 20 minutos. La hoja debe estar compartida como «Cualquier persona con el enlace puede ver».</p>
       <div id="recepcionEstado"></div>
-      <div class="field">
-        <label for="enlaceHoja">Enlace de la hoja de Google</label>
-        <input type="url" id="enlaceHoja" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
+      <div class="rec-barra" id="recBarra" hidden>
+        <span class="rec-leida" id="recLeida"></span>
+        <button type="button" class="btn" id="bSincronizar">Sincronizar ahora</button>
       </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button type="button" class="btn" id="bConectar" style="width:auto;padding:10px 22px">Conectar hoja</button>
-        <button type="button" class="btn" id="bSincronizar" style="width:auto;padding:10px 22px" hidden>Sincronizar ahora</button>
-        <button type="button" class="btn" id="bDesconectar" style="width:auto;padding:10px 22px;background:transparent;color:var(--text-2);border:1px solid var(--line, #ccc)" hidden>Desconectar</button>
+      <div id="recepcionMsg"></div>
+      <div class="rec-enlace" id="recEnlace" hidden>
+        <div class="field">
+          <label for="enlaceHoja">Enlace de la hoja de Google</label>
+          <div class="rec-fila">
+            <input type="url" id="enlaceHoja" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
+            <button type="button" class="btn" id="bConectar">Conectar hoja</button>
+          </div>
+        </div>
+        <p class="hint-line">La hoja debe estar compartida como «Cualquier persona con el enlace puede ver».</p>
       </div>
-      <div id="recepcionMsg" style="margin-top:14px"></div>
+      <div class="rec-pie" id="recPie" hidden>
+        <button type="button" class="rec-accion" id="bCambiar" aria-expanded="false">Cambiar hoja</button>
+        <button type="button" class="rec-accion peligro" id="bDesconectar">Desconectar</button>
+      </div>
     </div>
   </div>
 
   <div class="panel" style="margin-top:18px">
     <div class="panel-head"><h3>Hojas de producción (Excel)</h3></div>
     <div class="form-body">
-      <p class="hint-line" style="margin-top:0">Suba el Excel de producción de maracuyá: el mismo «Trazabilidad My 2026.xlsx», con las hojas nuevas al final. Primero se revisa lo que traería, sin guardar nada; después usted decide si cargarlo. Las hojas que ya están cargadas no se tocan, salvo que marque la casilla.</p>
-      <div class="field">
-        <label for="archivo">Archivo de Excel (.xlsx)</label>
+      <p class="hint-line" style="margin:0">Una hoja por corrida. Nada se guarda hasta que revise el resultado y confirme.</p>
+      <label class="suelta" id="suelta">
         <input type="file" id="archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-      </div>
-      <label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-2);margin:6px 0 14px">
-        <input type="checkbox" id="actualizar"> Actualizar también las hojas que ya están cargadas con lo que diga el archivo
+        <svg class="suelta-icono" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 2.8h8.2L19 7.6v13.6H6a1 1 0 0 1-1-1V3.8a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3v5h5M8.5 11.5h7v6.5h-7ZM8.5 14.8h7M12 11.5V18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="suelta-texto"><b id="archivoNombre">Elija el Excel de producción</b><small id="archivoDetalle">o arrástrelo hasta aquí (.xlsx)</small></span>
+        <span class="suelta-boton" id="archivoBoton">Buscar</span>
       </label>
-      <button type="button" class="btn" id="bRevisar" style="width:auto;padding:10px 22px" disabled>Revisar archivo</button>
-      <div id="resultado" style="margin-top:16px"></div>
+      <label class="fila-interruptor">
+        <span><b>Actualizar las corridas ya cargadas</b><small>Reemplaza sus lotes y descuentos por los del Excel</small></span>
+        <input type="checkbox" id="actualizar" role="switch">
+      </label>
+      <button type="button" class="btn" id="bRevisar" disabled>Revisar archivo</button>
+      <div id="resultado"></div>
     </div>
   </div>
   <div class="foot">
@@ -144,49 +155,68 @@ async function cargarEstado() {
 
 const recEstado = document.getElementById("recepcionEstado"), recMsg = document.getElementById("recepcionMsg");
 const enlaceHoja = document.getElementById("enlaceHoja"), bConectar = document.getElementById("bConectar");
-const bSincronizar = document.getElementById("bSincronizar"), bDesconectar = document.getElementById("bDesconectar");
-const sinHoja = () => { recEstado.innerHTML = ""; bSincronizar.hidden = true; bDesconectar.hidden = true; bConectar.textContent = "Conectar hoja"; };
+const bSincronizar = document.getElementById("bSincronizar"), bDesconectar = document.getElementById("bDesconectar"), bCambiar = document.getElementById("bCambiar");
+// con hoja conectada se ven sus cifras y el enlace queda guardado hasta pedir «Cambiar hoja»; sin hoja, solo el enlace
+const conHoja = (si) => {
+  ["recPastilla", "recBarra", "recPie"].forEach((id) => { document.getElementById(id).hidden = !si; });
+  document.getElementById("recEnlace").hidden = si && bCambiar.getAttribute("aria-expanded") !== "true";
+};
+const sinHoja = () => { recEstado.innerHTML = ""; conHoja(false); };
+const verEnlace = (si) => {
+  bCambiar.setAttribute("aria-expanded", String(si));
+  bCambiar.textContent = si ? "Cancelar" : "Cambiar hoja";
+  document.getElementById("recEnlace").hidden = !si;
+  if (si) enlaceHoja.focus();
+};
 
 function avisosRecepcion(r) {
   if (!r) return "";
-  const resumen = `<div class="msg ok">Hoja leída: ${fmtInt(r.lotes)} ${r.lotes === 1 ? "lote" : "lotes"} en ${fmtInt(r.pestanas)} ${r.pestanas === 1 ? "pestaña" : "pestañas"}${r.nuevos ? `, ${fmtInt(r.nuevos)} ${r.nuevos === 1 ? "nuevo" : "nuevos"}` : ""}${r.quitados ? `, ${fmtInt(r.quitados)} ${r.quitados === 1 ? "quitado" : "quitados"} por no figurar ya en la hoja` : ""}.</div>`;
-  const av = (r.avisos || []).length ? `<div class="msg bad" style="margin-top:8px"><strong>Para revisar en la hoja:</strong><ul style="margin:6px 0 0;padding-left:18px">${r.avisos.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : "";
-  return resumen + av;
+  const cambios = [
+    r.nuevos ? `${fmtInt(r.nuevos)} ${r.nuevos === 1 ? "lote nuevo" : "lotes nuevos"}` : "",
+    r.quitados ? `${fmtInt(r.quitados)} ${r.quitados === 1 ? "quitado" : "quitados"} por no figurar ya en la hoja` : "",
+  ].filter(Boolean).join(" · ");
+  const av = (r.avisos || []).length ? `<div class="msg warn"><strong>Para revisar en la hoja</strong><ul style="margin:6px 0 0;padding-left:18px">${r.avisos.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : "";
+  return (cambios ? `<div class="msg ok"${av ? ' style="margin-bottom:8px"' : ""}>${cambios}</div>` : "") + av;
 }
 
 async function cargarRecepcion() {
   try {
     const e = await apiGet("/api/maracuya/recepcion");
     if (!e.conectada) return sinHoja();
-    const cuando = e.ultima ? new Date(e.ultima).toLocaleString("es-PE", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "todavía no";
-    recEstado.innerHTML = `<div class="lookup" style="margin-bottom:14px">
-      <div class="lookup-row"><span>Lotes en la hoja</span><span class="num">${fmtInt(e.lotes)}</span></div>
-      <div class="lookup-row"><span>Lotes en planta (en espera o con saldo)</span><span class="num">${fmtInt(e.en_planta)}</span></div>
-      <div class="lookup-row"><span>Fruta en planta</span><span class="num">${fmtInt(e.saldo_kg)} kg</span></div>
-      <div class="lookup-row"><span>Último ingreso</span><span>${fechaLarga(e.ultimo_ingreso)}</span></div>
-      <div class="lookup-row"><span>Última lectura de la hoja</span><span>${escapeHtml(cuando)}</span></div>
-    </div>${e.error ? `<div class="msg bad" style="margin-bottom:12px">${escapeHtml(e.error)}</div>` : ""}`;
-    bSincronizar.hidden = false; bDesconectar.hidden = false; bConectar.textContent = "Cambiar hoja";
+    const cuando = e.ultima ? new Date(e.ultima).toLocaleString("es-PE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "todavía no";
+    const cifra = (rotulo, valor, nota, clase = "") => `<div class="rec-cifra ${clase}"><span>${rotulo}</span><b>${valor}</b>${nota ? `<small>${nota}</small>` : ""}</div>`;
+    recEstado.innerHTML = `<div class="rec-cifras">
+      ${cifra("Fruta en planta", `${fmtInt(Math.round(e.saldo_kg))} <i>kg</i>`, "", "principal")}
+      ${cifra("Lotes en planta", fmtInt(e.en_planta), "en espera o con saldo")}
+      ${cifra("Lotes en la hoja", fmtInt(e.lotes), "")}
+      ${cifra("Último ingreso", fechaLarga(e.ultimo_ingreso).replace(/ \d{4}$/, ""), "")}
+    </div>${e.error ? `<div class="msg bad" style="margin-top:12px">${escapeHtml(e.error)}</div>` : ""}`;
+    document.getElementById("recLeida").textContent = `Leída el ${cuando} · se revisa sola cada 20 minutos`;
+    conHoja(true);
     recMsg.innerHTML = avisosRecepcion(e.resultado);
   } catch (err) { recEstado.innerHTML = `<div class="msg bad">${escapeHtml(err.message)}</div>`; }
 }
 
 async function accionRecepcion(boton, texto, ejecutar) {
   boton.disabled = true; const antes = boton.textContent; boton.textContent = texto; recMsg.innerHTML = "";
+  let fallo = null;
   try { await ejecutar(); }
-  catch (err) { recMsg.innerHTML = `<div class="msg bad">${escapeHtml(err.message)}</div>`; }
-  finally { boton.disabled = false; boton.textContent = antes; await cargarRecepcion(); }
+  catch (err) { fallo = err; }
+  boton.disabled = false; boton.textContent = antes;
+  await cargarRecepcion();
+  if (fallo) recMsg.innerHTML = `<div class="msg bad">${escapeHtml(fallo.message)}</div>`;      // después de recargar, para que no se borre
 }
 
+bCambiar.addEventListener("click", () => verEnlace(bCambiar.getAttribute("aria-expanded") !== "true"));
 bConectar.addEventListener("click", () => {
   const enlace = enlaceHoja.value.trim();
   if (!enlace) { recMsg.innerHTML = `<div class="msg bad">Pegue el enlace de la hoja de Google.</div>`; return; }
-  accionRecepcion(bConectar, "Leyendo la hoja…", async () => { const r = await apiPost("/api/maracuya/recepcion/enlace", { enlace }); enlaceHoja.value = ""; await cargarRecepcion(); recMsg.innerHTML = avisosRecepcion(r); });
+  accionRecepcion(bConectar, "Leyendo la hoja…", async () => { await apiPost("/api/maracuya/recepcion/enlace", { enlace }); enlaceHoja.value = ""; verEnlace(false); avisar("Hoja conectada.", "ok"); });
 });
-bSincronizar.addEventListener("click", () => accionRecepcion(bSincronizar, "Leyendo la hoja…", async () => { const r = await apiPost("/api/maracuya/recepcion/sync", {}); await cargarRecepcion(); recMsg.innerHTML = avisosRecepcion(r); }));
+bSincronizar.addEventListener("click", () => accionRecepcion(bSincronizar, "Leyendo la hoja…", async () => { await apiPost("/api/maracuya/recepcion/sync", {}); avisar("Hoja leída.", "ok"); }));
 bDesconectar.addEventListener("click", () => {
   if (!confirm("¿Desconectar la hoja? Se quitarán los lotes que se habían copiado de ella; las corridas y sus lotes no se tocan.")) return;
-  accionRecepcion(bDesconectar, "Desconectando…", async () => { await apiDelete("/api/maracuya/recepcion/enlace"); recMsg.innerHTML = `<div class="msg ok">Hoja desconectada.</div>`; });
+  accionRecepcion(bDesconectar, "Desconectando…", async () => { await apiDelete("/api/maracuya/recepcion/enlace"); verEnlace(false); avisar("Hoja desconectada.", "ok"); });
 });
 
 async function enviar(simular) {
@@ -236,7 +266,25 @@ async function procesar(simular, boton) {
     boton.textContent = texto;
   }
 }
-archivo.addEventListener("change", () => { bRevisar.disabled = !archivo.files.length; resultado.innerHTML = ""; });
+const suelta = document.getElementById("suelta");
+archivo.addEventListener("change", () => {
+  const f = archivo.files[0];
+  bRevisar.disabled = !f;
+  resultado.innerHTML = "";
+  suelta.classList.toggle("lleno", !!f);
+  document.getElementById("archivoNombre").textContent = f ? f.name : "Elija el Excel de producción";
+  document.getElementById("archivoDetalle").textContent = f ? `${fmtInt(Math.max(1, Math.round(f.size / 1024)))} KB` : "o arrástrelo hasta aquí (.xlsx)";
+  document.getElementById("archivoBoton").textContent = f ? "Cambiar" : "Buscar";
+});
+["dragenter", "dragover"].forEach((ev) => suelta.addEventListener(ev, (e) => { e.preventDefault(); suelta.classList.add("encima"); }));
+["dragleave", "drop"].forEach((ev) => suelta.addEventListener(ev, (e) => { e.preventDefault(); if (!suelta.contains(e.relatedTarget)) suelta.classList.remove("encima"); }));
+suelta.addEventListener("drop", (e) => {
+  const soltados = e.dataTransfer && e.dataTransfer.files;
+  if (!soltados || !soltados.length) return;
+  if (!/\.xlsx$/i.test(soltados[0].name)) { resultado.innerHTML = '<div class="msg bad">Ese archivo no es un Excel (.xlsx).</div>'; return; }
+  archivo.files = soltados;
+  archivo.dispatchEvent(new Event("change"));
+});
 bRevisar.addEventListener("click", () => procesar(true, bRevisar));
 cargarEstado();
 cargarRecepcion();

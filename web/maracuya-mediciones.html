@@ -294,16 +294,16 @@ function renderComparacion(lotes, medidas) {
     return;
   }
 
-  let litrosTotal = 0, brixPond = 0, acidezPond = 0, litrosConInicial = 0, brixInicialPond = 0;
-  medidas.forEach((m) => {
-    const w = Number(m.litros) || 1;
-    litrosTotal += w;
-    brixPond += w * Number(m.brix_final);
-    acidezPond += w * Number(m.acidez);
-    if (m.brix_inicial !== null && m.brix_inicial !== undefined && m.brix_inicial !== "") { litrosConInicial += w; brixInicialPond += w * Number(m.brix_inicial); }
-  });
-  const brixMed = brixPond / litrosTotal, acidezMed = acidezPond / litrosTotal;
-  const brixInicialMed = litrosConInicial > 0 ? brixInicialPond / litrosConInicial : null;
+  // igual que el Excel y el PDF: cada tanque pesa según sus litros; si a alguno le faltan, suma entre número de tanques
+  const promedio = (campo) => {
+    const con = medidas.filter((m) => Number(m[campo]) > 0);
+    if (!con.length) return null;
+    const porLitros = con.every((m) => Number(m.litros) > 0);
+    const peso = (m) => (porLitros ? Number(m.litros) : 1);
+    return con.reduce((s, m) => s + peso(m) * Number(m[campo]), 0) / con.reduce((s, m) => s + peso(m), 0);
+  };
+  const brixMed = promedio("brix_final"), acidezMed = promedio("acidez"), brixInicialMed = promedio("brix_inicial");
+  const litrosTotal = medidas.reduce((s, m) => s + (Number(m.litros) || 0), 0);
   const ratioMed = acidezMed > 0 ? brixMed / acidezMed : null;
   const todosConLitros = medidas.every((m) => m.litros !== null && m.litros !== undefined);
   const bloqueMedido = `

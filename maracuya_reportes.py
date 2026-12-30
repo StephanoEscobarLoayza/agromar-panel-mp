@@ -49,12 +49,14 @@ def _f(v):
 
 
 def brix_promedio_tanques(mediciones):
-    """(Brix promedio de los tanques, False) o (None, False) si no hay mediciones: la suma de los Brix finales entre el número de tanques.
-    El segundo valor se conserva por compatibilidad (antes indicaba si se ponderaba por litros; ya no se pondera)."""
-    brix = [_f(m.get("brix_final")) for m in (mediciones or []) if _f(m.get("brix_final"))]
-    if not brix:
+    """(Brix promedio de los tanques, si se contaron los litros) o (None, False) si no hay mediciones. Cada tanque pesa según sus
+    litros, como en la página de Tanques; si a alguno le faltan los litros, es la suma de los Brix finales entre el número de tanques."""
+    pares = [(_f(m.get("brix_final")), _f(m.get("litros"))) for m in (mediciones or []) if _f(m.get("brix_final"))]
+    if not pares:
         return None, False
-    return sum(brix) / len(brix), False
+    if all(litros and litros > 0 for _, litros in pares):
+        return sum(b * litros for b, litros in pares) / sum(litros for _, litros in pares), True
+    return sum(b for b, _ in pares) / len(pares), False
 
 
 def _pct(r):
@@ -223,7 +225,7 @@ def generar_reporte_corrida_pdf(corrida: dict, lotes: list, alertas=None, parada
         *seccion("Resumen"),
     ]
     kpis = [("MP procesada", f"{fmt_kg(mp)} kg" if mp else "—", TEXT), ("Lotes de fruta", str(len(lotes)), TEXT)]
-    brix_tk, brix_ponderado = brix_promedio_tanques(mediciones)
+    brix_tk = brix_promedio_tanques(mediciones)[0]
     if brix_tk is not None:
         kpis.append(("Brix prom. tanques", fmt_num(brix_tk, 2), TEXT))
     elif _f(corrida.get("brix_tk")):
@@ -524,7 +526,7 @@ def _cabecera(ws, fila, titulos):
 
 def _hoja_tanques(ws, nombre: str, corrida: dict, mediciones: list) -> None:
     """La hoja «Tanques»: título, cuatro cifras de resumen y la tabla con su fila de totales. Los totales y promedios son
-    fórmulas (se recalculan si se corrige un tanque); el promedio es la suma entre el número de tanques."""
+    fórmulas (se recalculan si se corrige un tanque) y sus promedios cuentan los litros de cada tanque, igual que la página."""
     con_obs = any((m.get("observaciones") or "").strip() for m in mediciones)
     columnas = [("Tanque", 14), ("Litros", 14), ("Lotes", 40), ("Brix inicial", 13), ("Brix final", 13), ("Acidez", 12), ("pH", 10), ("Ratio", 11)]
     if con_obs:
@@ -585,7 +587,9 @@ def _hoja_tanques(ws, nombre: str, corrida: dict, mediciones: list) -> None:
 
     # fila de totales
     rango = lambda c: f"{c}{r0}:{c}{fin}"
-    promedio = lambda c: f'=IFERROR(AVERAGE({rango(c)}),"")'
+    # contando los litros (columna C); si a algún tanque con dato le faltan, la suma entre el número de tanques
+    promedio = lambda c: (f'=IFERROR(IF(COUNTIFS({rango("C")},">0",{rango(c)},"<>")=COUNT({rango(c)}),'
+                          f'SUMPRODUCT({rango("C")},{rango(c)})/SUMIFS({rango("C")},{rango(c)},"<>"),AVERAGE({rango(c)})),"")')
     totales = {"B": ("Total / prom.", None), "C": (f"=SUM({rango('C')})", _KG), "E": (promedio("E"), "0.00"), "F": (promedio("F"), "0.00"),
                "G": (promedio("G"), "0.000"), "H": (promedio("H"), "0.00"), "I": (f'=IFERROR(F{tot}/G{tot},"")', "0.00")}
     for j in range(2, 2 + len(columnas)):

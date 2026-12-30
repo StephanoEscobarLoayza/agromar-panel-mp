@@ -35,6 +35,7 @@ from sqlalchemy.exc import InterfaceError, OperationalError
 
 from db import crear_motor
 from sync_lotes import sincronizar_lotes
+import copia_diaria
 import dashboard
 from reporte_base import ahora_peru
 from reporte_corrida import generar_reporte_pdf
@@ -933,6 +934,24 @@ async def _sync_recepcion_my_periodico():
 @app.on_event("startup")
 async def iniciar_sync_recepcion_my():
     asyncio.create_task(_sync_recepcion_my_periodico())
+
+
+async def _copia_diaria_periodica():
+    """Copia de los datos una vez al día (ver copia_diaria.py). Se revisa cada hora; si falla, se reintenta a los 10 minutos."""
+    await asyncio.sleep(30)
+    while True:
+        espera = 3600
+        try:
+            await asyncio.to_thread(copia_diaria.hacer_copia, engine)
+        except Exception as e:
+            print(f"[copia diaria] error: {e}")
+            espera = 600
+        await asyncio.sleep(espera)
+
+
+@app.on_event("startup")
+async def iniciar_copia_diaria():
+    asyncio.create_task(_copia_diaria_periodica())
 
 
 @app.get("/api/sync/estado")

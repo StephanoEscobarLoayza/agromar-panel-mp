@@ -598,7 +598,6 @@ def sincronizar_excel(engine, contenido: bytes, actualizar: bool, simular: bool)
     with engine.connect() as conn:
         tx = conn.begin()
         try:
-            antes = {r.hoja for r in conn.execute(text("SELECT hoja FROM my_corridas"))}
             nuevas, actualizadas, saltadas, avisos_carga = imp.cargar(conn, corridas, actualizar)
             if simular:
                 tx.rollback()
@@ -609,7 +608,7 @@ def sincronizar_excel(engine, contenido: bytes, actualizar: bool, simular: bool)
             raise
     return {
         "simulado": simular, "hojas_en_el_archivo": len(corridas), "nuevas": nuevas, "actualizadas": actualizadas, "saltadas": saltadas,
-        "hojas_nuevas": [c["hoja"] for c in corridas if c["hoja"] not in antes],
+        "hojas_nuevas": [c["hoja"] for c in corridas if c.get("nueva")],
         "avisos": [*avisos_lectura, *avisos_carga],
     }
 

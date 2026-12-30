@@ -41,11 +41,21 @@ class CodigosYRangos(unittest.TestCase):
 
 class LecturaDelExcel(unittest.TestCase):
     def test_nombre_de_hoja(self):
-        self.assertEqual(imp.datos_del_nombre("15-mayo-jcc my"), (date(2026, 5, 15), "JCC", None))
-        self.assertEqual(imp.datos_del_nombre("05.1-mayo-jcc my"), (date(2026, 5, 5), "JCC", None))
-        self.assertEqual(imp.datos_del_nombre("11-Septiembre-jsc my NP org "), (date(2026, 9, 11), "JSC", "ORG NP"))
-        self.assertEqual(imp.datos_del_nombre("09-junio-jsa my  "), (date(2026, 6, 9), "JSA", None))
-        self.assertIsNone(imp.datos_del_nombre("TOTAL MP-MAYO-JUNIO"))
+        hoy = date(2026, 12, 30)
+        self.assertEqual(imp.datos_del_nombre("15-mayo-jcc my", hoy), (date(2026, 5, 15), "JCC", None))
+        self.assertEqual(imp.datos_del_nombre("05.1-mayo-jcc my", hoy), (date(2026, 5, 5), "JCC", None))
+        self.assertEqual(imp.datos_del_nombre("11-Septiembre-jsc my NP org ", hoy), (date(2026, 9, 11), "JSC", "ORG NP"))
+        self.assertEqual(imp.datos_del_nombre("09-junio-jsa my  ", hoy), (date(2026, 6, 9), "JSA", None))
+        self.assertIsNone(imp.datos_del_nombre("TOTAL MP-MAYO-JUNIO", hoy))
+
+    def test_el_anio_sale_de_cuando_llego_la_fruta(self):
+        self.assertEqual(imp.datos_del_nombre("05-enero-jcc my", date(2026, 12, 30))[0], date(2027, 1, 5))       # enero tras fruta de diciembre
+        self.assertEqual(imp.datos_del_nombre("29-diciembre-jcc my", date(2027, 1, 3))[0], date(2026, 12, 29))    # diciembre subido en enero
+
+    def test_la_misma_hoja_escrita_distinto(self):
+        self.assertEqual(imp.clave_hoja("14-Diciembre-JCC MY"), imp.clave_hoja("14-diciembre-jcc my"))
+        self.assertEqual(imp.clave_hoja(" 05 - Enero - jcc  my 2027"), imp.clave_hoja("5-enero-jcc my"))
+        self.assertNotEqual(imp.clave_hoja("05.1-mayo-jcc my"), imp.clave_hoja("05-mayo-jcc my"))
 
     def test_numeros_que_vienen_como_texto(self):
         self.assertEqual(imp.num("2000"), 2000.0)
@@ -106,7 +116,7 @@ class RegistroDeCorridas(unittest.TestCase):
         self.assertEqual(r.nombre_hoja(date(2026, 9, 11), "JSC", "ORG NP", 1), "11-septiembre-jsc my NP org")
         # lo que se genera aquí lo entiende el lector de hojas: al sincronizar el Excel no se duplica
         for fecha, tipo, var, k in [(date(2026, 5, 5), "JCC", None, 2), (date(2026, 9, 11), "JSC", "ORG NP", 1), (date(2026, 12, 1), "JSA", None, 1)]:
-            self.assertEqual(imp.datos_del_nombre(r.nombre_hoja(fecha, tipo, var, k)), (fecha, tipo, var))
+            self.assertEqual(imp.datos_del_nombre(r.nombre_hoja(fecha, tipo, var, k), fecha), (fecha, tipo, var))
 
     def test_el_peso_con_descuento_sale_del_neto_menos_el_descuento(self):
         l = self.reg.validar_lote(self.reg.LoteEntrada(lote_numero=9515, peso_neto_kg=1000, kg_dscto=50))
