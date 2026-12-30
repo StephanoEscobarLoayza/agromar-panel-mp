@@ -10,7 +10,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="style.css?v=20261228b">
-<link rel="stylesheet" href="maracuya.css?v=20261226b">
+<link rel="stylesheet" href="maracuya.css?v=20261228h">
 </head>
 <body class="camp-my" data-campana="maracuya">
 
@@ -229,14 +229,18 @@ const ICONO_ASA = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="tru
 // Semáforo de datos: solo para corridas en curso o de los últimos 30 días (las más viejas vienen de las hojas del Excel).
 function semaforo(c) {
   if (c.estado !== "abierta" && (Date.now() - new Date(String(c.fecha).slice(0, 10) + "T12:00:00")) / 86400000 > 30) return "";
-  const faltan = [];
-  if (!c.n_lotes) faltan.push("sin lotes de fruta");
-  if (!(Number(c.pt_kg) > 0)) faltan.push("sin producto terminado");
-  if (!c.n_tanques) faltan.push("sin mediciones de tanque");
+  // cada faltante que se anota en otra página lleva a ella
+  const faltan = [], ir = (pagina, texto) => `<a class="falta-enlace" href="${pagina}">${texto}</a>`;
+  if (!c.n_lotes) faltan.push(ir(`maracuya-registrar.html?corrida=${c.id}`, "lotes de fruta"));
+  if (c.sin_kg) faltan.push(ir(`maracuya-registrar.html?corrida=${c.id}`, `peso de ${plural(c.sin_kg, "lote", "lotes")}`));
+  if (!(Number(c.pt_kg) > 0)) faltan.push("producto terminado");
+  if (!c.n_tanques) faltan.push(ir(`maracuya-mediciones.html?corrida=${c.id}`, "mediciones de tanque"));
+  // los descuentos los pone el ingeniero al cerrar; uno solo anotado (aunque sea 0 %) ya cuenta como revisado
+  if (c.estado !== "abierta" && c.n_lotes && c.n_con_dscto === 0) faltan.push(ir(`maracuya-registrar.html?corrida=${c.id}&descuentos=1`, "descuentos"));
   const ok = faltan.length === 0;
   const paradas = c.n_paradas > 0 ? `${plural(c.n_paradas, "parada", "paradas")} (${fmtMinutos(Number(c.min_parado))})` : "sin paradas registradas";
   const avisos = c.avisos.length ? ` title="${escapeHtml(c.avisos.join(" "))}"` : "";
-  return `<div class="completitud ${ok ? "ok" : "falta"}" title="Lotes de fruta, producto terminado y mediciones de tanque"><span class="punto"></span>`
+  return `<div class="completitud ${ok ? "ok" : "falta"}" title="Lotes de fruta y sus pesos, producto terminado, mediciones de tanque y descuentos"><span class="punto"></span>`
     + `<span>${ok ? "Datos completos" : "Falta: " + faltan.join(" · ")}</span><span class="completitud-nota">· ${paradas}</span>${c.avisos.length ? `<span class="completitud-nota"${avisos}>· ${plural(c.avisos.length, "aviso de la hoja", "avisos de la hoja")}</span>` : ""}</div>`;
 }
 

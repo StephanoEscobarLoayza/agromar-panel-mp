@@ -10,7 +10,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,500;1,9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="style.css?v=20261228b">
-<link rel="stylesheet" href="maracuya.css?v=20261228g">
+<link rel="stylesheet" href="maracuya.css?v=20261230a">
 <style>#verTodo[hidden], #verCerradas[hidden] { display: none; }</style>
 </head>
 <body class="camp-my" data-campana="maracuya">
@@ -248,7 +248,7 @@ function pintarLotes() {
 }
 
 // ---------- descuentos de todos los lotes de la corrida, de una sola vez (en porcentaje, como los da el ingeniero)
-const pctDe = (l) => (l.kg_dscto === null || !l.peso_neto_kg ? "" : String(Math.round((l.kg_dscto / l.peso_neto_kg) * 100000) / 1000));
+const pctDe = (l) => (l.kg_dscto === null || !l.peso_neto_kg ? "" : String(Math.round((l.kg_dscto / l.peso_neto_kg) * 10000) / 100));
 
 function pintarDescuentos(ls) {
   recientes.innerHTML = ls.map((l) => `
@@ -286,7 +286,7 @@ function calcularDescuentos() {
     neto += n; dscto += kg;
   });
   const total = recientes.querySelector(".lote-fila.total");
-  total.querySelector(".dscto-total").textContent = neto ? `${nf((dscto / neto) * 100, 2)} %` : "";
+  total.querySelector(".dscto-total").innerHTML = neto ? `<span>${nf((dscto / neto) * 100, 2)} %</span><small>descontado del total</small>` : "";
   total.querySelector(".lote-peso .lote-nombre").textContent = `${fmtKg(neto - dscto)} kg`;
   total.querySelector(".lote-peso .lote-sub").textContent = dscto ? `${fmtKg(neto)} − ${fmtKg(dscto)}` : "sin descuento";
   pintarRendimiento();

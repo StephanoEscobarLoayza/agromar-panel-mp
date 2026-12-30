@@ -11,7 +11,7 @@ from typing import Optional
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
+from openpyxl.utils import column_index_from_string, get_column_letter
 from reportlab.lib.colors import HexColor
 from reportlab.lib.units import mm
 from reportlab.platypus import CondPageBreak, KeepTogether, Paragraph, Spacer, Table, TableStyle
@@ -522,8 +522,104 @@ def _cabecera(ws, fila, titulos):
     ws.row_dimensions[fila].height = 30
 
 
-def generar_trazabilidad_xlsx(corrida: dict, lotes: list, tambores: list, mediciones=None, paradas=None, productos=None) -> bytes:
-    """Excel de una corrida: de dónde vino la fruta (lote por lote) y qué salió (resumen y tambores), más la medición de
+def _hoja_tanques(ws, nombre: str, corrida: dict, mediciones: list) -> None:
+    """La hoja «Tanques»: título, cuatro cifras de resumen y la tabla con su fila de totales. Los totales y promedios son
+    fórmulas (se recalculan si se corrige un tanque); el promedio es la suma entre el número de tanques."""
+    con_obs = any((m.get("observaciones") or "").strip() for m in mediciones)
+    columnas = [("Tanque", 14), ("Litros", 14), ("Lotes", 40), ("Brix inicial", 13), ("Brix final", 13), ("Acidez", 12), ("pH", 10), ("Ratio", 11)]
+    if con_obs:
+        columnas.append(("Observaciones", 34))
+    ultima = get_column_letter(1 + len(columnas))                       # la tabla empieza en B: la A queda de margen
+    ws.sheet_view.showGridLines = False
+    ws.column_dimensions["A"].width = 2
+    for j, (_, ancho) in enumerate(columnas, 2):
+        ws.column_dimensions[get_column_letter(j)].width = ancho
+
+    lado = Side(style="thin", color="C9BFA8")
+    borde = Border(left=lado, right=lado, top=lado, bottom=lado)
+    centro = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    def celda(ref, valor=None, *, tam=11, negrita=False, color="1F2A20", relleno=None, fmt=None, alinear=centro, con_borde=borde):
+        c = ws[ref]
+        c.value = valor
+        c.font, c.alignment = Font(name="Aptos Narrow", size=tam, bold=negrita, color=color), alinear
+        if relleno:
+            c.fill = PatternFill("solid", fgColor=relleno)
+        if fmt:
+            c.number_format = fmt
+        if con_borde:
+            c.border = con_borde
+        return c
+
+    # título
+    izquierda = Alignment(horizontal="left", vertical="center", indent=1)
+    dia = str(corrida.get("fecha") or "")[:10]
+    detalle = f"{nombre}   ·   {dia[8:10]}/{dia[5:7]}/{dia[:4]}" if len(dia) == 10 else nombre
+    for fila, texto, tam, color, relleno, alto in ((2, "MEDICIÓN DE TANQUES", 16, "FFFFFF", "123524", 32), (3, detalle, 11, "123524", "E7EFE9", 21)):
+        for j in range(2, 2 + len(columnas)):
+            celda(f"{get_column_letter(j)}{fila}", tam=tam, negrita=True, color=color, relleno=relleno, alinear=izquierda, con_borde=None)
+        ws[f"B{fila}"] = texto
+        ws.merge_cells(f"B{fila}:{ultima}{fila}")
+        ws.row_dimensions[fila].height = alto
+
+    cab, r0 = 8, 9                                                      # encabezado y primera fila de la tabla
+    fin = r0 + len(mediciones) - 1
+    tot = fin + 1
+    for j, (titulo, _) in enumerate(columnas, 2):
+        celda(f"{get_column_letter(j)}{cab}", titulo, negrita=True, color="FFFFFF", relleno="123524")
+    ws.row_dimensions[cab].height = 26
+
+    for i, m in enumerate(mediciones):
+        fila = r0 + i
+        cebra = "F7F4EC" if i % 2 else None
+        lotes = m.get("lotes") or []
+        valores = [(m.get("tanque"), None), (_f(m.get("litros")), _KG), (" · ".join(str(x) for x in lotes) or "—", None),
+                   (_f(m.get("brix_inicial")), "0.00"), (_f(m.get("brix_final")), "0.00"), (_f(m.get("acidez")), "0.000"),
+                   (_f(m.get("ph")), "0.00"), (_f(m.get("ratio")), "0.00")]
+        if con_obs:
+            valores.append(((m.get("observaciones") or "").strip() or None, None))
+        for j, (v, fmt) in enumerate(valores, 2):
+            es_brix = j == 6                                             # el Brix final es el dato que manda: va resaltado
+            celda(f"{get_column_letter(j)}{fila}", v, negrita=es_brix or j == 2, relleno="E2F0D9" if es_brix else cebra, fmt=fmt)
+        ws.row_dimensions[fila].height = max(21, 15 * -(-len(lotes) // 5) + 6)
+
+    # fila de totales
+    rango = lambda c: f"{c}{r0}:{c}{fin}"
+    promedio = lambda c: f'=IFERROR(AVERAGE({rango(c)}),"")'
+    totales = {"B": ("Total / prom.", None), "C": (f"=SUM({rango('C')})", _KG), "E": (promedio("E"), "0.00"), "F": (promedio("F"), "0.00"),
+               "G": (promedio("G"), "0.000"), "H": (promedio("H"), "0.00"), "I": (f'=IFERROR(F{tot}/G{tot},"")', "0.00")}
+    for j in range(2, 2 + len(columnas)):
+        col = get_column_letter(j)
+        v, fmt = totales.get(col, (None, None))
+        celda(f"{col}{tot}", v, negrita=True, color="123524", relleno="DCE8DF", fmt=fmt)
+    ws.row_dimensions[tot].height = 23
+
+    # cifras de resumen, sobre la tabla
+    tarjetas = (("B", "C", "Tanques", len(mediciones), "0"), ("D", "D", "Litros totales", f"=C{tot}", _KG),
+                ("E", "F", "Brix final promedio", f"=F{tot}", "0.00"), ("G", "I", "Acidez promedio", f"=G{tot}", "0.000"))
+    for desde, hasta, rotulo, valor, fmt in tarjetas:
+        for fila, v, tam, color, formato in ((5, rotulo, 10, "5B6459", None), (6, valor, 20, "123524", fmt)):
+            for j in range(column_index_from_string(desde), column_index_from_string(hasta) + 1):
+                celda(f"{get_column_letter(j)}{fila}", tam=tam, negrita=fila == 6, color=color, relleno="F3EDE0", fmt=formato, con_borde=None)
+                ws.cell(row=fila, column=j).border = Border(left=lado if j == column_index_from_string(desde) else None,
+                                                            right=lado if j == column_index_from_string(hasta) else None,
+                                                            top=lado if fila == 5 else None, bottom=lado if fila == 6 else None)
+            ws[f"{desde}{fila}"] = v
+            if desde != hasta:
+                ws.merge_cells(f"{desde}{fila}:{hasta}{fila}")
+    for fila, alto in ((1, 9), (4, 9), (5, 18), (6, 30), (7, 9)):
+        ws.row_dimensions[fila].height = alto
+
+    ws.freeze_panes = f"A{r0}"
+    ws.print_title_rows = f"{cab}:{cab}"
+    ws.page_setup.orientation, ws.page_setup.paperSize = "landscape", 9
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.print_options.horizontalCentered = True
+
+
+def generar_trazabilidad_xlsx(corrida: dict, lotes: list, mediciones=None, paradas=None, productos=None) -> bytes:
+    """Excel de una corrida: de dónde vino la fruta (lote por lote) y qué salió (resumen), más los productos, la medición de
     tanques y las paradas si la corrida las tiene."""
     nombre = corrida.get("nombre") or corrida.get("hoja") or "Corrida"
     wb = Workbook()
@@ -531,20 +627,6 @@ def generar_trazabilidad_xlsx(corrida: dict, lotes: list, tambores: list, medici
     ws.title = (re.sub(r"[\\/*?:\[\]]", " ", str(corrida.get("hoja") or nombre)).strip() or "Corrida")[:31]      # la hoja se llama como en el Excel de planta: «14-diciembre-jcc my»
     import maracuya_ficha_xlsx as ficha
     ficha.escribir_ficha(ws, corrida, lotes, mediciones, brix_promedio_tanques(mediciones)[0])
-
-    wt = wb.create_sheet("Tambores")
-    wt["A1"] = f"Tambores de {nombre}"
-    wt["A1"].font = Font(bold=True, size=13, color="123524")
-    _cabecera(wt, 3, ["N.º", "Código del tambor", "Peso neto (kg)"])
-    nominal = _f(corrida.get("peso_tambor_kg"))
-    for i, t in enumerate(tambores, 4):
-        wt.cell(row=i, column=1, value=t["numero"])
-        wt.cell(row=i, column=2, value=t["codigo"])
-        c = wt.cell(row=i, column=3, value=_f(t.get("peso_kg")) if t.get("peso_kg") is not None else nominal)
-        c.number_format = _KG
-    for col, ancho in zip("ABC", (8, 30, 16)):
-        wt.column_dimensions[col].width = ancho
-    wt.freeze_panes = "A4"
 
     if productos:
         wq = wb.create_sheet("Productos")
@@ -563,28 +645,7 @@ def generar_trazabilidad_xlsx(corrida: dict, lotes: list, tambores: list, medici
         wq.freeze_panes = "A4"
 
     if mediciones:
-        wm = wb.create_sheet("Tanques")
-        wm["A1"] = f"Medición de tanques de {nombre}"
-        wm["A1"].font = Font(bold=True, size=13, color="123524")
-        _cabecera(wm, 3, ["Tanque", "Litros", "Lotes", "Brix inicial", "Brix final", "Acidez", "pH", "Ratio"])
-        for i, m in enumerate(mediciones, 4):
-            for j, (v, fmt) in enumerate([(m.get("tanque"), None), (_f(m.get("litros")), _KG), (" · ".join(str(x) for x in m.get("lotes") or []) or None, None),
-                                          (_f(m.get("brix_inicial")), "0.00"), (_f(m.get("brix_final")), "0.00"), (_f(m.get("acidez")), "0.000"),
-                                          (_f(m.get("ph")), "0.00"), (_f(m.get("ratio")), "0.00")], 1):
-                c = wm.cell(row=i, column=j, value=v)
-                c.border = _LINEA
-                if fmt:
-                    c.number_format = fmt
-        prom, pond = brix_promedio_tanques(mediciones)
-        if prom is not None:
-            fila_prom = 4 + len(mediciones)
-            wm.cell(row=fila_prom, column=1, value="Promedio").font = Font(bold=True)
-            c = wm.cell(row=fila_prom, column=5, value=prom)
-            c.number_format, c.font, c.border = "0.00", Font(bold=True), _LINEA
-            wm.cell(row=fila_prom + 1, column=1, value="Brix final promedio de los tanques: suma de los Brix finales entre el número de tanques.").font = Font(color="5B6459")
-        for col, ancho in zip("ABCDEFGH", (12, 12, 34, 13, 13, 11, 8, 10)):
-            wm.column_dimensions[col].width = ancho
-        wm.freeze_panes = "A4"
+        _hoja_tanques(wb.create_sheet("Tanques"), nombre, corrida, mediciones)
 
     if paradas:
         from maracuya_paradas import TURNOS

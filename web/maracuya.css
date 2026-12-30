@@ -51,7 +51,8 @@ body.camp-my .corrida-name .tag{font-size:10.5px;vertical-align:2px;margin-left:
 .lote-fila.dscto{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"quien campo peso";column-gap:12px;padding-right:20px}
 .lote-fila.dscto .lote-peso{min-width:104px}
 .dscto-campo,.dscto-total{grid-area:campo;display:flex;align-items:center;gap:5px;font-size:13px;color:var(--text-muted)}
-.dscto-total{justify-content:flex-end;padding-right:16px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.dscto-total{flex-direction:column;justify-content:center;align-items:flex-end;gap:1px;padding-right:16px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.dscto-total small{font-size:11px;font-weight:400;color:var(--text-muted)}
 .lista-lotes .dscto-campo input{width:68px;height:36px;padding:0 8px;text-align:right;font-family:inherit;font-size:14px;font-variant-numeric:tabular-nums;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);-moz-appearance:textfield;appearance:textfield}
 .lista-lotes .dscto-campo input::-webkit-inner-spin-button,.lista-lotes .dscto-campo input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .lista-lotes .dscto-campo input:focus{outline:2px solid var(--camp-deep);outline-offset:0;border-color:transparent}
@@ -140,6 +141,8 @@ body.camp-my .corrida-name .tag{font-size:10.5px;vertical-align:2px;margin-left:
 /* ---------- Lotes: tabla principal (proveedor y procedencia en la misma celda; los números no se parten nunca) ---------- */
 .prov-nombre{display:block;color:var(--text);font-weight:600;font-size:13px}
 .prov-lugar{display:block;color:var(--text-muted);font-size:12px;margin-top:1px}
+.completitud .falta-enlace{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.completitud .falta-enlace:hover{color:var(--camp-text)}
 .tag-espera{background:var(--warn-bg);color:var(--warn)}
 .camp-my .lotes-toolbar input{flex:1 1 200px;min-width:200px}
 .tabla-lotes-lista .c-fecha,.tabla-lotes-lista .c-corr,.tabla-lotes-lista .right{white-space:nowrap}

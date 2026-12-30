@@ -211,6 +211,7 @@ def _hoy_peru() -> date:
 # lo que hace falta de los lotes de una corrida para avisar de diferencias, ya sumado (sin traer los lotes)
 _AGREGADOS_LOTES = """
     (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id) AS n_lotes,
+    (SELECT COUNT(l.kg_dscto) FROM my_corrida_lotes l WHERE l.corrida_id = c.id) AS n_con_dscto,
     (SELECT SUM(l.peso_con_dscto_kg) FROM my_corrida_lotes l WHERE l.corrida_id = c.id) AS suma_lotes_kg,
     (SELECT SUM(l.peso_neto_kg) FROM my_corrida_lotes l WHERE l.corrida_id = c.id) AS suma_neto_kg,
     (SELECT COUNT(*) FROM my_corrida_lotes l WHERE l.corrida_id = c.id AND COALESCE(l.proveedor, '') = '') AS sin_proveedor,
@@ -749,17 +750,15 @@ def crear_router(engine) -> APIRouter:
 
     @router.get("/api/maracuya/corridas/{corrida_id}/trazabilidad.xlsx")
     def corrida_trazabilidad(corrida_id: int):
-        """Excel de trazabilidad de una corrida: sus lotes de fruta, su resumen y sus tambores."""
+        """Excel de trazabilidad de una corrida: sus lotes de fruta, su resumen, sus productos, tanques y paradas."""
         asegurar_tablas(engine)
         with engine.connect() as conn:
             d = reg.detalle_corrida(conn, corrida_id)
-            tambores = [_corrida_dict(t) for t in conn.execute(text(
-                "SELECT numero, codigo, peso_kg FROM my_tambores WHERE corrida_id = :i ORDER BY numero"), {"i": corrida_id})]
             import maracuya_paradas as par_, maracuya_tanques as tq_
             tq_.asegurar_tablas(engine)
             paradas, tanques = par_.listar(conn, corrida_id), tq_.listar(conn, corrida_id)
             productos = _productos.listar(conn, corrida_id)
-        xlsx = rep.generar_trazabilidad_xlsx(d["corrida"], d["lotes"], tambores, tanques, paradas, productos)
+        xlsx = rep.generar_trazabilidad_xlsx(d["corrida"], d["lotes"], tanques, paradas, productos)
         return _archivo(xlsx, f"trazabilidad-maracuya-{d['corrida']['nombre']}.xlsx",
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 

@@ -102,10 +102,11 @@ class Reportes(unittest.TestCase):
     def test_el_pdf_y_el_excel_traen_el_brix_promedio_de_los_tanques(self):
         pdf = rep.generar_reporte_corrida_pdf(CORRIDA, LOTES, None, None, self.TANQUES)
         self.assertTrue(pdf.startswith(b"%PDF"))
-        wb = load_workbook(BytesIO(rep.generar_trazabilidad_xlsx(CORRIDA, LOTES, [], self.TANQUES)))
+        wb = load_workbook(BytesIO(rep.generar_trazabilidad_xlsx(CORRIDA, LOTES, self.TANQUES)))
         valores = [c.value for fila in wb["Tanques"].iter_rows() for c in fila if c.value is not None]
-        self.assertIn(11.5, valores)
-        self.assertTrue(any("Brix final promedio" in str(v) for v in valores))
+        self.assertIn("Brix final promedio", valores)
+        self.assertEqual(wb["Tanques"]["F11"].value, '=IFERROR(AVERAGE(F9:F10),"")')          # suma entre el número de tanques
+        self.assertEqual([wb["Tanques"][r].value for r in ("F9", "F10", "E6")], [11, 12, "=F11"])
         ws = wb.worksheets[0]
         resumen = {f[1].value: f[6].value for f in ws.iter_rows(min_row=1, max_row=40) if f[1].value}
         self.assertEqual(resumen.get("Brix Promedio TK"), 11.5)                          # el promedio de los tanques
@@ -159,7 +160,7 @@ class Reportes(unittest.TestCase):
         texto = "\n".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(pdf)).pages)
         self.assertIn("Jugo Concentrado Congelado", texto)
         self.assertNotIn("Pulpa de maracuyá", texto)
-        wb = load_workbook(BytesIO(rep.generar_trazabilidad_xlsx(CORRIDA, LOTES, [], None, None, productos)))
+        wb = load_workbook(BytesIO(rep.generar_trazabilidad_xlsx(CORRIDA, LOTES, None, None, productos)))
         self.assertEqual(wb["Productos"]["A4"].value, "Jugo Concentrado Congelado Maracuyá Convencional")
         self.assertEqual(wb["Productos"]["F5"].value, "No")
 
@@ -173,7 +174,7 @@ class Reportes(unittest.TestCase):
 
     def test_el_excel_de_una_corrida_sin_lotes_ni_datos_no_falla(self):
         datos = rep.generar_trazabilidad_xlsx({"id": 1, "hoja": "19-diciembre-jcc my", "fecha": "2026-12-19", "tipo_proceso": "JCC", "codigo_lote_pt": "MY-261219-JCC",
-                                               "estado": "abierta"}, [], [])
+                                               "estado": "abierta"}, [])
         self.assertEqual(load_workbook(BytesIO(datos)).worksheets[0].title, "19-diciembre-jcc my")
 
     def test_pdf_de_una_corrida_casi_vacia(self):
@@ -181,11 +182,10 @@ class Reportes(unittest.TestCase):
         self.assertTrue(pdf.startswith(b"%PDF"))
 
     def test_excel_de_trazabilidad(self):
-        tambores = [{"numero": i, "codigo": f"MY-260911-JSC-{i:03d}", "peso_kg": None} for i in range(1, 4)]
-        datos = rep.generar_trazabilidad_xlsx(CORRIDA, LOTES, tambores)
+        datos = rep.generar_trazabilidad_xlsx(CORRIDA, LOTES)
         self.assertTrue(zipfile.is_zipfile(BytesIO(datos)))
         wb = load_workbook(BytesIO(datos))
-        self.assertEqual(wb.sheetnames, ["11-Septiembre-jsc my", "Tambores"])         # la hoja se llama como en el Excel de planta
+        self.assertEqual(wb.sheetnames, ["11-Septiembre-jsc my"])         # la hoja se llama como en el Excel de planta
         ws = wb.worksheets[0]
         self.assertEqual(ws["B2"].value, "FECHA DE PROCESO:")
         self.assertEqual(ws["B4"].value, "MARACUYA  11 Set")
@@ -194,7 +194,6 @@ class Reportes(unittest.TestCase):
         self.assertIn(2901, valores)
         self.assertEqual(ws["M6"].value, "=+J6-P6*J6")                                 # las cuentas son fórmulas, como en la hoja de planta
         self.assertEqual(ws["J8"].value, "=SUM(J6:J7)")
-        self.assertEqual(wb["Tambores"]["C4"].value, 220.0)               # sin peso propio, el del tambor «nominal» de la corrida
 
     def _dashboard(self, corridas):
         mp = sum(c["mp_kg"] for c in corridas)
